@@ -1,0 +1,15 @@
+name: 0gm-msa-memory
+version: 0.1.0
+description: "0GM-MSA memory: saves conversations to a 0G wallet's in-model memory (secrets redacted first) and returns dated, verbatim quotes of past messages."
+requires_hermes: ">=0.21.6"
+license: MIT
+homepage: https://github.com/0gfoundation/0gm-msa-memory
+tags: [memory, 0g, msa]
+requires_env:
+  - MSA_MEMORY_KEY
+python_dependencies:
+  - "0gm-msa-memory>=0.1,<0.2"
+hooks:
+  - sync_turn
+  - on_session_end
+  - on_session_switch
