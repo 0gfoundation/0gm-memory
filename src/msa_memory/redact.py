@@ -25,9 +25,26 @@ _SENSITIVE_JOINED = (
 )  # fmt: skip
 
 
+# Names that measure a secret-ish thing rather than hold one: token_count, max_tokens_limit, password_length.
+_MEASURE_PARTS = {
+    "count",
+    "counts",
+    "limit",
+    "length",
+    "len",
+    "size",
+    "usage",
+    "estimate",
+    "estimated",
+    "budget",
+}
+
+
 def sensitive_name(name: str) -> bool:
     name = name.strip("\"'")
     parts = [p.lower() for p in re.split(r"[_.\-]+|(?<=[a-z0-9])(?=[A-Z])", name) if p]
+    if any(p in _MEASURE_PARTS for p in parts):
+        return False
     if any(p in _SENSITIVE_PARTS for p in parts):
         return True
     joined = "".join(parts)

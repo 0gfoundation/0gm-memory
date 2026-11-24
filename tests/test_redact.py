@@ -158,3 +158,10 @@ def test_password_said_in_a_sentence():
 )
 def test_ordinary_sentences_about_secrets_are_kept(text):
     assert redact(text) == text
+
+
+@pytest.mark.parametrize("name", ["original_token_count", "tokenLimit", "password_length", "auth_usage"])
+def test_names_that_measure_a_secret_are_not_secret(name):
+    assert not sensitive_name(name)
+    text = f'"{name}": 48213'
+    assert redact(text) == text
