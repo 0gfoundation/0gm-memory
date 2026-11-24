@@ -27,6 +27,9 @@ def isolated_env(monkeypatch, tmp_path):
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("MSA_MEMORY_HOME", str(tmp_path / "home"))
+    # Never read a real OpenCode database or run a real opencode binary.
+    monkeypatch.setenv("OPENCODE_DB", str(tmp_path / "no-opencode.db"))
+    monkeypatch.setenv("MSA_MEMORY_OPENCODE_BIN", str(tmp_path / "no-opencode-bin"))
     monkeypatch.chdir(tmp_path)
     yield
 

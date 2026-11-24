@@ -383,8 +383,10 @@ def _read_opencode(doc: dict, t: Transcript, rd: _Reader) -> None:
                     if rd.own_call(call_id, name, args):
                         continue
                     parts.append(rd.tool_call(call_id, name or "?", args))
+                    # Ids from the call id, not the part's position, so the database and the export (which may
+                    # list parts differently) give the same ids and a session is never buffered twice.
                     rd.add(
-                        Record(f"{mid}:{i}:c", "assistant", "\n".join(parts), date),
+                        Record(f"{mid}:{call_id}:c", "assistant", "\n".join(parts), date),
                         text_only=False,
                         call_id=call_id,
                     )
@@ -392,7 +394,9 @@ def _read_opencode(doc: dict, t: Transcript, rd: _Reader) -> None:
                     out = state.get("content") if "content" in state else state.get("output")
                     res = rd.tool_result(call_id, out if out is not None else "")
                     if res:
-                        rd.add(Record(f"{mid}:{i}:r", "user", res, date), text_only=False, call_id=call_id)
+                        rd.add(
+                            Record(f"{mid}:{call_id}:r", "user", res, date), text_only=False, call_id=call_id
+                        )
                 # reasoning, files and other parts are left out
             text = _clean("\n".join(parts))
             if text:
@@ -430,6 +434,19 @@ def detect_format(lines: list[dict]) -> str:
         if d.get("role") in ("user", "assistant"):
             return "plain"
     return "unknown"
+
+
+def opencode_transcript(
+    doc: dict, *, tool_result_chars: int = 1500, path_ignored: Callable[[str], bool] | None = None
+) -> Transcript:
+    """An OpenCode session (export shape). Its source key is `opencode:<session id>` however it was read (the
+    plugin, `save --opencode` from the database, or an exported file), so saving it again adds only new messages."""
+    sid = str((doc.get("info") or {}).get("id") or "")
+    t = Transcript(path=f"opencode:{sid}" if sid else "opencode:unknown", format="opencode")
+    rd = _Reader(tool_result_chars, path_ignored)
+    _read_opencode(doc, t, rd)
+    t.records = rd.records()
+    return t
 
 
 def _load_json_document(path: Path) -> dict | None:
@@ -479,8 +496,8 @@ def read_transcript(
     t = Transcript(path=str(p.resolve()), format=fmt)
     rd = _Reader(tool_result_chars, path_ignored)
     if fmt == "opencode":
-        _read_opencode(doc, t, rd)
-    elif fmt == "claude-code":
+        return opencode_transcript(doc, tool_result_chars=tool_result_chars, path_ignored=path_ignored)
+    if fmt == "claude-code":
         _read_claude(lines, t, rd)
     elif fmt == "codex":
         _read_codex(lines, t, rd)
