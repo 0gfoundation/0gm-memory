@@ -119,9 +119,11 @@ _OWN_IN_INPUT = re.compile(
     r"|[\"'](?:ask_memory|memory_status|save_session)[\"']"
 )
 
-# What our tools return: ask_memory's footer, memory_status's first line, save_session's buffer line.
+# What our tools return: ask_memory's footer, memory_status's first line, save_session's buffer line, and our tool
+# descriptions (Codex lists tool schemas from a script: `ALL_TOOLS.filter(x => x.name.includes("msa_memory"))`).
 _OWN_OUTPUT = re.compile(
     r"\[msa: memory tool |\bWallet [0-9a-f]{12} \(key from |Buffered locally, NOT yet in wallet memory"
+    r"|long-term memory \(a 0GM-MSA wallet"
 )
 
 

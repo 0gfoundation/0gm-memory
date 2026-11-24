@@ -289,3 +289,46 @@ def test_non_utf8_bytes_do_not_break_parsing(tmp_path):
     )
     t = read_transcript(p)
     assert [r.role for r in t.records] == ["user", "assistant"] and "café" in t.records[0].text
+
+
+def test_codex_tool_discovery_listing_our_schemas_counts_as_ours(tmp_path):
+    def msg(role, text):
+        kind = "input_text" if role == "user" else "output_text"
+        return _codex(
+            "response_item", {"type": "message", "role": role, "content": [{"type": kind, "text": text}]}
+        )
+
+    listing = (
+        '[{"name":"mcp__0gm_msa_memory__ask_memory","description":"Search this project\'s long-term memory '
+        '(a 0GM-MSA wallet holding past agent sessions)."}]'
+    )
+    p = _jsonl(
+        tmp_path,
+        "rollout-y.jsonl",
+        [
+            _codex("session_meta", {"id": "s", "cwd": "/p"}),
+            msg("user", "Why was WAL rejected?"),
+            _codex(
+                "response_item",
+                {
+                    "type": "custom_tool_call",
+                    "call_id": "d1",
+                    "name": "exec",
+                    "input": 'text(ALL_TOOLS.filter(x=>x.name.includes("msa_memory")))',
+                },
+            ),  # fmt: skip
+            _codex("response_item", {"type": "custom_tool_call_output", "call_id": "d1", "output": listing}),
+            _codex(
+                "response_item",
+                {
+                    "type": "custom_tool_call",
+                    "call_id": "d2",
+                    "name": "exec",
+                    "input": 'text(await tools.mcp__0gm_msa_memory__ask_memory({query:"wal"}))',
+                },
+            ),  # fmt: skip
+            _codex("response_item", {"type": "custom_tool_call_output", "call_id": "d2", "output": QUOTES}),
+            msg("assistant", "WAL was rejected because of NFS (wallet memory)."),
+        ],
+    )
+    assert [r.text for r in read_transcript(p).records] == ["Why was WAL rejected?"]
