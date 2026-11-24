@@ -64,6 +64,8 @@ def test_key_order(monkeypatch):
         resolve_key()
     monkeypatch.setenv("ZG_API_KEY", "zg")
     assert resolve_key() == ("zg", "ZG_API_KEY")
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_MSA_MEMORY_KEY", "pl")
+    assert resolve_key() == ("pl", "plugin settings")
     monkeypatch.setenv("MSA_MEMORY_KEY", "mm")
     assert resolve_key() == ("mm", "MSA_MEMORY_KEY")
 

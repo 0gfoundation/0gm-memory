@@ -61,12 +61,17 @@ def keychain_lookup(service: str) -> str:
 
 
 def resolve_key() -> tuple[str, str]:
-    """The wallet key and where it came from. Order: MSA_MEMORY_KEY, MSA_KEY_SERVICE (macOS keychain), ZG_API_KEY."""
+    """The wallet key and where it came from. Order: MSA_MEMORY_KEY, MSA_KEY_SERVICE (macOS keychain), a key from
+    plugin settings, ZG_API_KEY. MSA_MEMORY_KEY comes first so a project can override a plugin-wide key."""
     if os.environ.get("MSA_MEMORY_KEY", "").strip():
         return os.environ["MSA_MEMORY_KEY"].strip(), "MSA_MEMORY_KEY"
     service = os.environ.get("MSA_KEY_SERVICE", "").strip()
     if service:
         return keychain_lookup(service), f"keychain:{service}"
+    # A key entered in an agent's plugin settings (Claude Code passes it to hooks as CLAUDE_PLUGIN_OPTION_*).
+    for name in ("MSA_MEMORY_PLUGIN_KEY", "CLAUDE_PLUGIN_OPTION_MSA_MEMORY_KEY"):
+        if os.environ.get(name, "").strip():
+            return os.environ[name].strip(), "plugin settings"
     if os.environ.get("ZG_API_KEY", "").strip():
         return os.environ["ZG_API_KEY"].strip(), "ZG_API_KEY"
     raise ConfigError(
