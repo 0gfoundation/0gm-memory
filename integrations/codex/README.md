@@ -22,7 +22,8 @@ command once so the hook starts fast (Codex gives `SessionEnd` hooks at most 3 s
 uv tool install 0gm-msa-memory     # or: pipx install 0gm-msa-memory
 ```
 
-The hook tries `0gm-msa-memory`, then `uvx 0gm-msa-memory`, and fails with a message saying what to install if neither
+The hook tries `0gm-msa-memory`, then `uvx 0gm-msa-memory` (in the background, so a first `uvx` build cannot overrun
+the 3 s), and fails with a message saying what to install if neither
 is found. It records the transcript path and starts a detached save, so Codex is not held up. If Codex sends no
 `transcript_path`, the worker saves the newest rollout under `~/.codex/sessions` whose working directory is the project.
 

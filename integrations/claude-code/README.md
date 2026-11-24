@@ -32,8 +32,8 @@ uv tool install 0gm-msa-memory     # or: pipx install 0gm-msa-memory
 uv tool upgrade 0gm-msa-memory     # later, to update
 ```
 
-The hook command tries `0gm-msa-memory`, then `uvx 0gm-msa-memory`, and if neither is on `PATH` it fails with a message
-saying what to install. Two more safety nets:
+The hook command tries `0gm-msa-memory`, then `uvx 0gm-msa-memory` (started in the background so that a first `uvx`
+build does not count against the budget), and if neither is on `PATH` it fails with a message saying what to install. Two more safety nets:
 
 - `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=5000` raises Claude Code's SessionEnd budget (set it in your shell or in the
   `env` block of settings).

@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v 0gm-msa-memory >/dev/null 2>&1 && exec 0gm-msa-memory hook; command -v uvx >/dev/null 2>&1 && exec uvx 0gm-msa-memory hook; echo '0gm-msa-memory: neither 0gm-msa-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-msa-memory (or pipx install 0gm-msa-memory)' >&2; exit 1",
+            "command": "command -v 0gm-msa-memory >/dev/null 2>&1 && exec 0gm-msa-memory hook; if command -v uvx >/dev/null 2>&1; then p=$(cat); printf '%s' \"$p\" | nohup uvx 0gm-msa-memory hook >/dev/null 2>&1 & exit 0; fi; echo '0gm-msa-memory: neither 0gm-msa-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-msa-memory (or pipx install 0gm-msa-memory)' >&2; exit 1",
             "timeout": 3
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v 0gm-msa-memory >/dev/null 2>&1 && exec 0gm-msa-memory hook; command -v uvx >/dev/null 2>&1 && exec uvx 0gm-msa-memory hook; echo '0gm-msa-memory: neither 0gm-msa-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-msa-memory (or pipx install 0gm-msa-memory)' >&2; exit 1",
+            "command": "command -v 0gm-msa-memory >/dev/null 2>&1 && exec 0gm-msa-memory hook; if command -v uvx >/dev/null 2>&1; then p=$(cat); printf '%s' \"$p\" | nohup uvx 0gm-msa-memory hook >/dev/null 2>&1 & exit 0; fi; echo '0gm-msa-memory: neither 0gm-msa-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-msa-memory (or pipx install 0gm-msa-memory)' >&2; exit 1",
             "timeout": 30
           }
         ]
