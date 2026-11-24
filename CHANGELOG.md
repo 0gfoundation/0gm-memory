@@ -5,6 +5,46 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Fixes from real-agent tests in Claude Code, Codex and Hermes (24 Nov 2026).
+
+### Changed
+- Hooks prefer a persistent install (`uv tool install` / `pipx install 0gm-msa-memory`) and fall back to `uvx`; if
+  neither is on `PATH` they fail with a message saying what to install. A first `uvx` run (1 to 2 s) could exceed
+  Claude Code's 1.5 s SessionEnd budget, and that session was not saved.
+- The `hook` command does the minimum while the agent waits: read the hook JSON, check opt-out, log one line and
+  start a detached worker. Finding a Codex rollout and resolving the key (including the macOS keychain) moved to the
+  worker. One `hook.log` in the data folder, rotated at 1 MB; `status` prints its path.
+- `save` exits 3 when the save to the wallet fails (buffer kept) and 1 for a bad transcript; it used to exit 0.
+- With no network (DNS failure, connection refused) calls fail at once instead of retrying for about 30 s; 429 and
+  5xx are still retried. A lookup that times out is not retried (it could take 25 minutes).
+- Local buffer matches show the whole message up to 1,000 characters, centred on the match (was about 360).
+- `memory_status` says its numbers cover one state folder (Hermes keeps its own).
+- Codex: `env_vars` lists every setting the package reads, so the MCP server and the hooks agree.
+- Cursor: `${env:MSA_MEMORY_KEY}` everywhere, the interpolation form Cursor documents.
+- Hermes: clearer message when the `0gm-msa-memory` package is missing.
+
+### Fixed
+- Memory lookups were saved back into memory and came back in later lookups as if they were original work. Calls to
+  `ask_memory` / `memory_status` / `save_session` and their results are now dropped from Claude Code, Codex and
+  Hermes sessions, and so is the answer in a turn whose only tool calls were these.
+- A save held the state lock during the network call (up to 600 s), so `ask_memory` and other saves waited for it.
+  The lock is now held only to plan and apply a save; a separate flush lock stops two processes sending the same
+  window.
+- Short quotes could not be date-checked: messages up to 300 words now index every phrase.
+- Redaction: a password or key said in a sentence ("the wifi password is ...") is redacted; counts and limits named
+  after secrets (`"original_token_count": 1234`) are not.
+- Local buffer search ignored decisions when the query was wordy ("find dated verbatim messages explaining ...") or
+  used a 3-letter acronym such as UTC.
+- `state.json` is fsynced before replacing the old file; Codex rollouts match the project case-insensitively on
+  Windows.
+
+### Documentation
+- README: how to get uv, the persistent install for hooks, running without uv (pipx), exit codes.
+- Codex: hooks run only once trusted and `codex exec` never asks; how to trust them (interactive hooks browser,
+  `[hooks.state."<key>"] trusted_hash`, `--dangerously-bypass-hook-trust` for automation).
+- Claude Code: `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS`, PreCompact and `save --claude` as safety nets.
+- Hermes: the `python_dependencies` package comes from PyPI through Hermes's plugin manager.
+
 ## [0.1.0] - 2026-12-04
 
 First public release.
