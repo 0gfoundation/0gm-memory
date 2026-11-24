@@ -1,0 +1,20 @@
+name: Redaction miss
+description: A secret format that was not redacted, or harmless text that was
+labels: [redaction]
+body:
+  - type: markdown
+    attributes:
+      value: Describe the FORMAT with an invented example. Never paste a real secret. If a real secret reached 0G, rotate it first.
+  - type: textarea
+    id: format
+    attributes:
+      label: Format and invented example
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Not redacted, Redacted but harmless]
+    validations:
+      required: true

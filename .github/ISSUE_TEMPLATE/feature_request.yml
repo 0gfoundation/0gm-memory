@@ -1,0 +1,10 @@
+name: Feature request
+description: An agent, transcript format or behaviour to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you would like, and why
+    validations:
+      required: true
