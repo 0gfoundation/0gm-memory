@@ -27,7 +27,7 @@ from msa_memory.config import (
 from msa_memory.dateindex import DateIndex
 from msa_memory.redact import Redactor
 from msa_memory.store import Store
-from msa_memory.transcripts import Record, read_transcript
+from msa_memory.transcripts import Record, opencode_transcript, read_transcript
 
 ASK_PROMPT = (
     "Search your stored memory of my past conversations for the messages relevant to this:\n{query}\n\n"
@@ -261,20 +261,39 @@ class Memory:
         p = Path(path).expanduser()
         if not p.is_file():
             raise MemoryError_(f"No such file: {p}")
-        t = read_transcript(
-            p, tool_result_chars=self.s.tool_result_chars, path_ignored=self._path_rule(rules)
+        return self._save_parsed(
+            lambda ignored: read_transcript(
+                p, tool_result_chars=self.s.tool_result_chars, path_ignored=ignored
+            ),
+            rules,
+            flush,
+            p.name,
         )
+
+    def save_opencode(self, doc: dict, rules: ProjectRules | None = None, *, flush: bool = True) -> str:
+        """Save an OpenCode session given in the shape of `opencode session export` (see msa_memory.opencode)."""
+        if disabled_globally():
+            return "Skipped: MSA memory is disabled (MSA_MEMORY_DISABLE=1). Nothing was read or sent."
+        sid = str((doc.get("info") or {}).get("id") or "session")
+        return self._save_parsed(
+            lambda ignored: opencode_transcript(
+                doc, tool_result_chars=self.s.tool_result_chars, path_ignored=ignored
+            ),
+            rules,
+            flush,
+            sid,
+        )
+
+    def _save_parsed(self, parse, rules: ProjectRules | None, flush: bool, name: str) -> str:
+        t = parse(self._path_rule(rules))
         if rules is None:
             # The transcript's own working directory decides which .msamemoryignore applies.
             rules = load_project_rules(t.cwd) if t.cwd else self.rules
             if rules.path_globs:  # re-read so the project's path: rules drop tool output too
-                t = read_transcript(
-                    p, tool_result_chars=self.s.tool_result_chars, path_ignored=rules.path_ignored
-                )
+                t = parse(rules.path_ignored)
         if rules.opted_out:
             return f"Skipped: this project opts out of memory ({rules.root}/.msamemoryignore contains '*')."
-        head = f"{p.name} ({t.format})"
-        return self.add_records(t.path, t.records, rules=rules, flush=flush, label=head)
+        return self.add_records(t.path, t.records, rules=rules, flush=flush, label=f"{name} ({t.format})")
 
     def add_records(
         self,

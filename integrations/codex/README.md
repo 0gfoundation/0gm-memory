@@ -19,7 +19,8 @@ Merge [`hooks.json`](hooks.json) into `~/.codex/hooks.json` (or `.codex/hooks.js
 command once so the hook starts fast (Codex gives `SessionEnd` hooks at most 3 s; a first `uvx` run can take longer):
 
 ```sh
-uv tool install 0gm-msa-memory     # or: pipx install 0gm-msa-memory
+uv tool install ./0gm-msa-memory   # from a clone, until the PyPI release; or: pipx install ./0gm-msa-memory
+uv tool install 0gm-msa-memory     # at release
 ```
 
 The hook tries `0gm-msa-memory`, then `uvx 0gm-msa-memory` (in the background, so a first `uvx` build cannot overrun

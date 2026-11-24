@@ -3,18 +3,17 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
-from msa_memory import __version__
+from msa_memory import __version__, opencode
 from msa_memory.client import RouterError
-from msa_memory.config import ConfigError, Settings, data_root, disabled_globally, load_project_rules
+from msa_memory.config import ConfigError, Settings, disabled_globally, load_project_rules
 from msa_memory.memory import Memory, MemoryError_
 from msa_memory.transcripts import claude_sessions, codex_sessions
 
@@ -51,28 +50,61 @@ def cmd_serve(_: argparse.Namespace) -> int:
 # ---------- save / ask / status ----------
 
 
+def _since_ts(since: str | None) -> float:
+    if not since:
+        return 0.0
+    try:
+        return datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError as e:
+        raise MemoryError_(f"--since must be YYYY-MM-DD, got {since!r}") from e
+
+
+def _pick(paths: list[Path], since: float, session: str | None) -> list[Path]:
+    """Backfill filters: modified on or after --since (UTC), and the file whose name holds --session."""
+    return [p for p in paths if p.stat().st_mtime >= since and (not session or session in p.name)]
+
+
 def cmd_save(a: argparse.Namespace) -> int:
     cwd = a.cwd or os.getcwd()
+    since = _since_ts(a.since)
+    if (a.since or a.session) and not (a.claude or a.codex or a.opencode):
+        print("--since and --session pick sessions for --claude, --codex or --opencode.")
+        return 1
     paths = [Path(p) for p in a.paths]
     if a.claude:
-        paths += claude_sessions(cwd)
+        paths += _pick(claude_sessions(cwd), since, a.session)
     if a.codex:
-        paths += codex_sessions(cwd)
-    if not paths:
-        print("Nothing to save: give transcript paths, or --claude / --codex for this folder's sessions.")
+        paths += _pick(codex_sessions(cwd), since, a.session)
+    refs: list[opencode.SessionRef] = []
+    if a.opencode:
+        try:
+            refs = opencode.list_sessions(cwd, since=a.since, session=a.session)
+        except opencode.OpenCodeError as e:
+            print(f"--opencode: {e}", file=sys.stderr)
+            return 1
+    if not paths and not refs:
+        print(
+            "Nothing to save: give transcript paths, or --claude / --codex / --opencode for this folder's sessions"
+            + (" (none matched --since / --session)." if a.since or a.session else ".")
+        )
         return 1
     if disabled_globally():
         print("Skipped: MSA_MEMORY_DISABLE=1.")
         return 0
     mem = _memory(cwd)
+    rules = load_project_rules(cwd) if a.cwd else None
     bad = 0
     for p in paths:
         try:
-            print(
-                mem.save_transcript(p, rules=load_project_rules(cwd) if a.cwd else None, flush=not a.no_flush)
-            )
+            print(mem.save_transcript(p, rules=rules, flush=not a.no_flush))
         except (ValueError, MemoryError_) as e:
             print(f"{p}: {e}", file=sys.stderr)
+            bad += 1
+    for ref in refs:
+        try:
+            print(mem.save_opencode(opencode.load_session(ref), rules=rules, flush=not a.no_flush))
+        except (ValueError, MemoryError_, opencode.OpenCodeError, OSError, subprocess.SubprocessError) as e:
+            print(f"opencode session {ref.id}: {e}", file=sys.stderr)
             bad += 1
     if mem.flush_failed:
         print("0gm-msa-memory: saving to wallet memory failed; the buffer was kept.", file=sys.stderr)
@@ -99,36 +131,6 @@ def cmd_status(a: argparse.Namespace) -> int:
 # ---------- hook ----------
 
 
-def opencode_export(session_id: str, cwd: str) -> Path:
-    """Export an OpenCode session to a file in the data folder with `opencode session export <id> --standalone`
-    (a private server reading OpenCode's database, so it works whether or not a background service runs).
-    MSA_MEMORY_OPENCODE_BIN names the binary if `opencode` is not on PATH."""
-    if not re.fullmatch(r"ses_[A-Za-z0-9]{6,64}", session_id):
-        raise ValueError(f"not an OpenCode session id: {session_id!r}")
-    exe = os.environ.get("MSA_MEMORY_OPENCODE_BIN") or shutil.which("opencode")
-    if not exe:
-        raise ValueError("the opencode command is not on PATH (set MSA_MEMORY_OPENCODE_BIN)")
-    out = subprocess.run(
-        [exe, "session", "export", session_id, "--standalone"],
-        cwd=cwd if os.path.isdir(cwd) else None,
-        capture_output=True,
-        timeout=120,
-        check=False,
-        stdin=subprocess.DEVNULL,
-    )
-    if out.returncode != 0:
-        raise ValueError(
-            f"opencode session export failed ({out.returncode}): {out.stderr.decode(errors='replace')[:300]}"
-        )
-    d = data_root() / "opencode"
-    d.mkdir(parents=True, exist_ok=True)
-    path = d / f"{session_id}.json"  # a stable name: re-saving the same session adds only its new messages
-    path.write_bytes(out.stdout)
-    with contextlib.suppress(OSError):
-        os.chmod(path, 0o600)
-    return path
-
-
 def cmd_hook(a: argparse.Namespace) -> int:
     """Agent hook. Reads the hook JSON on stdin, logs it and starts a detached worker; always exits 0."""
     from msa_memory.hook import run
@@ -148,24 +150,17 @@ def cmd_hook_worker(_: argparse.Namespace) -> int:
     path = data.get("transcript_path") or ""
     cwd = data.get("cwd") or os.getcwd()
     oc_session = data.get("opencode_session_id") or ""
-    if (
-        not path and oc_session
-    ):  # OpenCode keeps sessions in a database: export this one, save it, delete the copy
+    if not path and oc_session:  # OpenCode keeps sessions in a database: read this one and save it
         rules = load_project_rules(cwd)
         if rules.opted_out:
             print(f"hook: skipped, {rules.root} opts out of memory")
             return 0
-        exported = None
         try:
-            exported = opencode_export(str(oc_session), cwd)
-            print(_memory(cwd).save_transcript(exported, rules=rules), flush=True)
-        except (ConfigError, ValueError, MemoryError_, OSError, subprocess.SubprocessError) as e:
+            doc = opencode.load_session(opencode.SessionRef(str(oc_session), cwd))
+            print(_memory(cwd).save_opencode(doc, rules=rules), flush=True)
+        except (ConfigError, MemoryError_, opencode.OpenCodeError, OSError, subprocess.SubprocessError) as e:
             print(f"hook: opencode session {oc_session}: {e}", flush=True)
             return 1
-        finally:
-            if exported is not None:
-                with contextlib.suppress(OSError):
-                    exported.unlink()
         return 0
     if not path:  # Codex may send null; fall back to its newest rollout for this folder
         found = codex_sessions(cwd)
@@ -237,6 +232,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("paths", nargs="*", help="transcript JSONL files")
     sp.add_argument("--claude", action="store_true", help="also every Claude Code session for this folder")
     sp.add_argument("--codex", action="store_true", help="also every Codex session for this folder")
+    sp.add_argument(
+        "--opencode",
+        action="store_true",
+        help="also every OpenCode session for this folder (from its database)",
+    )
+    sp.add_argument(
+        "--since", metavar="YYYY-MM-DD", help="with --claude/--codex/--opencode: sessions updated since then"
+    )
+    sp.add_argument("--session", metavar="ID", help="with --claude/--codex/--opencode: only this session")
     sp.add_argument("--cwd", help="project folder (default: the current one)")
     sp.add_argument("--no-flush", action="store_true", help="buffer only, send nothing")
     sp.set_defaults(fn=cmd_save)

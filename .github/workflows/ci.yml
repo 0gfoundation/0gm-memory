@@ -21,7 +21,7 @@ jobs:
           for f in server.json .claude-plugin/marketplace.json .cursor-plugin/marketplace.json \
                    integrations/claude-code/.claude-plugin/plugin.json integrations/claude-code/hooks/hooks.json \
                    integrations/cursor/.cursor-plugin/plugin.json integrations/cursor/mcp.json \
-                   integrations/codex/hooks.json integrations/docker/tools.json; do
+                   integrations/codex/hooks.json integrations/docker/tools.json integrations/opencode/opencode.json; do
             python -m json.tool "$f" > /dev/null || { echo "invalid JSON: $f"; exit 1; }
           done
 
