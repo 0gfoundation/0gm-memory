@@ -9,8 +9,9 @@ Fixes from real-agent tests in Claude Code, Codex and Hermes (24 Nov 2026).
 
 ### Changed
 - Hooks prefer a persistent install (`uv tool install` / `pipx install 0gm-msa-memory`) and fall back to `uvx`; if
-  neither is on `PATH` they fail with a message saying what to install. A first `uvx` run (1 to 2 s) could exceed
-  Claude Code's 1.5 s SessionEnd budget, and that session was not saved.
+  neither is on `PATH` they fail with a message saying what to install. The `uvx` fallback starts in the background,
+  so a first build (1 to 2 s) no longer overruns Claude Code's 1.5 s SessionEnd budget (it used to, and that session
+  was not saved).
 - The `hook` command does the minimum while the agent waits: read the hook JSON, check opt-out, log one line and
   start a detached worker. Finding a Codex rollout and resolving the key (including the macOS keychain) moved to the
   worker. One `hook.log` in the data folder, rotated at 1 MB; `status` prints its path.
@@ -26,7 +27,9 @@ Fixes from real-agent tests in Claude Code, Codex and Hermes (24 Nov 2026).
 ### Fixed
 - Memory lookups were saved back into memory and came back in later lookups as if they were original work. Calls to
   `ask_memory` / `memory_status` / `save_session` and their results are now dropped from Claude Code, Codex and
-  Hermes sessions, and so is the answer in a turn whose only tool calls were these.
+  Hermes sessions, and so is the answer in a turn whose only tool calls were these (Codex script calls, `wait` polls
+  and tool-schema listings included).
+- `log.jsonl` flush events lost their ISO timestamp to the flush record's float.
 - A save held the state lock during the network call (up to 600 s), so `ask_memory` and other saves waited for it.
   The lock is now held only to plan and apply a save; a separate flush lock stops two processes sending the same
   window.
