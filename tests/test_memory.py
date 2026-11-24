@@ -306,6 +306,30 @@ def test_local_hits_ignore_how_to_search_words(settings, make_client):
     assert hits and "DST switch" in hits[0]
 
 
+def test_local_hits_return_the_whole_message_up_to_1000_chars(settings, make_client):
+    m = mem(settings, FakeTransport(), make_client)
+    msg = (
+        "Change the audit timestamps to UTC with a trailing Z. Reason: the Hamburg warehouse switched off daylight "
+        "saving on 25 October and the nightly report double counted an hour. Decision: convert to local time only "
+        "in the dispatcher UI, never in pallet-ledger."
+    )
+    long_msg = "filler words here. " * 200 + "the kestrel sidecar decision " + "more filler text. " * 200
+    m.add_records(
+        "s",
+        [
+            Record("1", "user", msg, "2026-11-24"),
+            Record("2", "assistant", "ok", "2026-11-24"),
+            Record("3", "user", long_msg, "2026-11-24"),
+        ],
+    )
+    hits = m._local_hits("audit timestamps UTC Hamburg")
+    assert hits[0].endswith("never in pallet-ledger.")  # whole message, not cut mid-sentence
+    (k,) = m._local_hits("kestrel sidecar decision")
+    body = k.split(": ", 1)[1]
+    assert "kestrel sidecar decision" in body and body.startswith("[...]") and body.endswith("[...]")
+    assert len(body) <= 1000 + 12
+
+
 def test_ask_empty_query(settings, make_client):
     with pytest.raises(MemoryError_):
         mem(settings, FakeTransport(), make_client).ask("   ")

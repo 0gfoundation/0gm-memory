@@ -119,6 +119,22 @@ _QUERY_FILLER = {
 }  # fmt: skip
 
 
+SNIPPET_CHARS = 1000
+
+
+def _snippet(content: str, low: str, hit: list[str]) -> str:
+    """The whole message if it fits in SNIPPET_CHARS, else a window that size centred on the matched words."""
+    flat = " ".join(content.split())
+    if len(flat) <= SNIPPET_CHARS:
+        return flat
+    lowflat = " ".join(low.split())
+    spots = sorted(p for p in (lowflat.find(w) for w in hit) if p >= 0) or [0]
+    mid = (spots[0] + spots[-1]) // 2 if spots[-1] - spots[0] < SNIPPET_CHARS else spots[0]
+    start = max(0, min(mid - SNIPPET_CHARS // 2, len(flat) - SNIPPET_CHARS))
+    out = flat[start : start + SNIPPET_CHARS]
+    return ("[...] " if start else "") + out + (" [...]" if start + SNIPPET_CHARS < len(flat) else "")
+
+
 class MemoryError_(Exception):
     """A user-facing failure (bad input, disabled). The message is safe to show."""
 
@@ -223,8 +239,7 @@ class Memory:
             low = content.lower()
             hit = [w for w in words if re.search(r"(?<![a-z0-9])" + re.escape(w), low)]
             if len(hit) >= need:
-                pos = min(low.find(w) for w in hit)
-                snippet = content[max(0, pos - 120) : pos + 240].replace("\n", " ").strip()
+                snippet = _snippet(content, low, hit)
                 scored.append((len(hit), f"[{m.get('date') or 'undated'}] {m['role'].title()}: {snippet}"))
         scored.sort(key=lambda x: -x[0])
         return [s for _, s in scored[:limit]]
