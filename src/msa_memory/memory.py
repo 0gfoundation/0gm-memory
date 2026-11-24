@@ -110,6 +110,14 @@ _STOPWORDS = set(
     ]
 )
 
+# Words agents put in memory queries that say how to search, not what for ("find dated verbatim messages ...").
+_QUERY_FILLER = {
+    "find", "dated", "verbatim", "quote", "quotes", "quoted", "message", "messages", "project", "projects",
+    "explain", "explains", "explaining", "explained", "past", "earlier", "previous", "relevant", "specific",
+    "discussed", "discussion", "mention", "mentioned", "mentions", "session", "sessions", "memory", "said",
+    "looking", "search", "show", "tell", "give", "need", "want",
+}  # fmt: skip
+
 
 class MemoryError_(Exception):
     """A user-facing failure (bad input, disabled). The message is safe to show."""
@@ -199,7 +207,12 @@ class Memory:
 
     def _local_hits(self, query: str, limit: int = 5) -> list[str]:
         """Buffered messages sharing most of the query's rarer words: they are not in wallet memory yet."""
-        words = {w for w in re.findall(r"[A-Za-z0-9_]{4,}", query.lower()) if w not in _STOPWORDS}
+        words = {
+            w for w in re.findall(r"[A-Za-z0-9_]{4,}", query.lower()) if w not in _STOPWORDS | _QUERY_FILLER
+        }
+        words |= {
+            w.lower() for w in re.findall(r"\b[A-Z0-9]{3}\b", query) if not w.isdigit()
+        }  # UTC, WAL, CSV
         if not words:
             return []
         need = max(1, min(len(words), max(2, (len(words) + 1) // 2)))

@@ -286,6 +286,26 @@ def test_ask_formats_reply_and_local_hits(settings, make_client):
     assert tr.requests[0]["max_tokens"] == 6000
 
 
+def test_local_hits_ignore_how_to_search_words(settings, make_client):
+    """Agents write queries like 'Find dated verbatim messages explaining why ...'; the filler must not count."""
+    m = mem(settings, FakeTransport(), make_client)
+    m.add_records(
+        "s",
+        [
+            Record(
+                "1",
+                "user",
+                "store audit timestamps in UTC: the DST switch double counted an hour",
+                "2026-11-24",
+            ),
+            Record("2", "assistant", "done", "2026-11-24"),
+        ],
+    )
+    q = "Find dated verbatim project messages explaining why audit timestamps are stored in UTC with a Z suffix."
+    hits = m._local_hits(q)
+    assert hits and "DST switch" in hits[0]
+
+
 def test_ask_empty_query(settings, make_client):
     with pytest.raises(MemoryError_):
         mem(settings, FakeTransport(), make_client).ask("   ")
