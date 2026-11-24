@@ -240,7 +240,11 @@ def test_second_pass_catches_secrets_already_in_the_buffer(settings, make_client
 def test_project_opt_out(settings, make_client, tmp_path):
     (tmp_path / ".msamemoryignore").write_text("# no memory for this repo\n*\n")
     tr = FakeTransport()
-    src = (FIXTURES / "claude_session.jsonl").read_text().replace("/home/dev/brindlemoor", str(tmp_path))
+    src = (
+        (FIXTURES / "claude_session.jsonl")
+        .read_text()
+        .replace("/home/dev/brindlemoor", json.dumps(str(tmp_path))[1:-1])
+    )
     p = tmp_path / "s.jsonl"
     p.write_text(src)
     out = mem(settings, tr, make_client).save_transcript(p)

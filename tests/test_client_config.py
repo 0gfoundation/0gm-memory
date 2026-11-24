@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import urllib.error
 
 import pytest
@@ -122,12 +123,20 @@ def test_wallet_dir_is_per_key_and_under_data_root(tmp_path):
     assert str(a.wallet_dir).startswith(str(data_root()))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="pathlib cannot build POSIX paths on Windows")
 def test_data_root_platforms(monkeypatch, tmp_path):
     monkeypatch.delenv("MSA_MEMORY_HOME")
     monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr("os.name", "posix")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert data_root() == tmp_path / "xdg" / "0gm-msa-memory"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows data directory")
+def test_data_root_windows(monkeypatch, tmp_path):
+    monkeypatch.delenv("MSA_MEMORY_HOME")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert data_root() == tmp_path / "local" / "0gm-msa-memory"
 
 
 def test_ignore_file(tmp_path):
