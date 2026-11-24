@@ -62,7 +62,7 @@ silently, and `codex exec` never asks). How, and the full `env_vars` list: [inte
 <details>
 <summary><b>Cursor</b></summary>
 
-[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-msa-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbXNhLW1lbW9yeSIsInNlcnZlIl0sImVudiI6eyJNU0FfTUVNT1JZX0tFWSI6IiJ9fQ==),
+[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-msa-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbXNhLW1lbW9yeSIsInNlcnZlIl0sImVudiI6eyJNU0FfTUVNT1JZX0tFWSI6IiR7ZW52Ok1TQV9NRU1PUllfS0VZfSJ9fQ==),
 then set `MSA_MEMORY_KEY`. Details: [integrations/cursor](integrations/cursor/README.md).
 </details>
 

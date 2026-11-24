@@ -2,8 +2,13 @@
   "mcpServers": {
     "0gm-msa-memory": {
       "command": "uvx",
-      "args": ["0gm-msa-memory", "serve"],
-      "env": { "MSA_MEMORY_KEY": "${MSA_MEMORY_KEY}" }
+      "args": [
+        "0gm-msa-memory",
+        "serve"
+      ],
+      "env": {
+        "MSA_MEMORY_KEY": "${env:MSA_MEMORY_KEY}"
+      }
     }
   }
 }

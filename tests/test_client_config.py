@@ -181,3 +181,21 @@ def test_codex_snippet_passes_every_setting_the_package_reads():
         read |= set(re.findall(r"[\"']((?:MSA_[A-Z_]+)|ZG_API_KEY)[\"']", f.read_text()))
     read -= {"MSA_MEMORY_PLUGIN_KEY", "MSA_CLEAR_MEMORY"}  # set by the Claude Code plugin / not a variable
     assert read <= passed, sorted(read - passed)
+
+
+def test_cursor_configs_use_one_documented_interpolation_form():
+    """Cursor documents ${env:NAME} for mcp.json; the plugin file, the README block and the deeplinks must agree."""
+    import base64
+    import json
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    plugin = json.loads((root / "integrations" / "cursor" / "mcp.json").read_text())
+    assert plugin["mcpServers"]["0gm-msa-memory"]["env"]["MSA_MEMORY_KEY"] == "${env:MSA_MEMORY_KEY}"
+    docs = (root / "README.md").read_text() + (root / "integrations" / "cursor" / "README.md").read_text()
+    links = re.findall(r"cursor-deeplink/mcp/install\?name=0gm-msa-memory&config=([A-Za-z0-9+/=]+)", docs)
+    assert len(links) >= 2
+    for b in links:
+        assert json.loads(base64.b64decode(b))["env"]["MSA_MEMORY_KEY"] == "${env:MSA_MEMORY_KEY}"
+    assert "${MSA_MEMORY_KEY}" not in docs
