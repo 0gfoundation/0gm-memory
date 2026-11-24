@@ -44,6 +44,7 @@ ASK_PROMPT = (
 CLOSE = [{"role": "user", "content": "Reply with: OK"}]
 LEAD = {"role": "user", "content": "(continued from an earlier session)"}
 DATE_MARK = "[Session date: {}] "
+DATE_RE = re.compile(r"\[Session date: \d{4}-\d{2}-\d{2}\] ")
 _STOPWORDS = set(
     [
         "the",
@@ -186,6 +187,8 @@ class Memory:
                 "tool_called": reply.tool_called,
                 "read_docs": reply.read_documents,
                 "chars": len(reply.text),
+                "prompt_tokens": reply.usage.get("prompt_tokens"),
+                "completion_tokens": reply.usage.get("completion_tokens"),
                 "dates_corrected": corrected,
                 "request_id": reply.request_id,
             }
@@ -195,19 +198,21 @@ class Memory:
         return AskResult(text, reply, corrected, hits)
 
     def _local_hits(self, query: str, limit: int = 5) -> list[str]:
-        """Buffered messages sharing the query's rarer words: they are not in wallet memory yet."""
+        """Buffered messages sharing most of the query's rarer words: they are not in wallet memory yet."""
         words = {w for w in re.findall(r"[A-Za-z0-9_]{4,}", query.lower()) if w not in _STOPWORDS}
         if not words:
             return []
+        need = max(1, min(len(words), max(2, (len(words) + 1) // 2)))
         st = self.store.read()
         scored = []
         for m in st["buffer"]:
-            low = m["content"].lower()
-            score = sum(1 for w in words if w in low)
-            if score >= max(1, min(2, len(words))):
-                pos = min((low.find(w) for w in words if w in low), default=0)
-                snippet = m["content"][max(0, pos - 120) : pos + 240].replace("\n", " ").strip()
-                scored.append((score, f"[{m.get('date') or 'undated'}] {m['role'].title()}: {snippet}"))
+            content = DATE_RE.sub("", m["content"])
+            low = content.lower()
+            hit = [w for w in words if re.search(r"(?<![a-z0-9])" + re.escape(w), low)]
+            if len(hit) >= need:
+                pos = min(low.find(w) for w in hit)
+                snippet = content[max(0, pos - 120) : pos + 240].replace("\n", " ").strip()
+                scored.append((len(hit), f"[{m.get('date') or 'undated'}] {m['role'].title()}: {snippet}"))
         scored.sort(key=lambda x: -x[0])
         return [s for _, s in scored[:limit]]
 
@@ -379,6 +384,8 @@ class Memory:
             "active_prompt_tokens": ac.get("active_prompt_tokens"),
             "memory_id": ac.get("memory_id"),
             "usd": r.usd,
+            "prompt_tokens": r.usage.get("prompt_tokens"),
+            "completion_tokens": r.usage.get("completion_tokens"),
             "secs": round(r.secs, 1),
             "request_id": r.request_id,
         }
