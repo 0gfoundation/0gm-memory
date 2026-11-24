@@ -7,6 +7,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 Fixes from real-agent tests in Claude Code, Codex and Hermes (24 Nov 2026).
 
+### Added
+- OpenCode: MCP config snippet and a save plugin (`integrations/opencode`). The plugin uses OpenCode's
+  `experimental.idle` session hook; a detached worker exports the session with `opencode session export`, saves it
+  and deletes the copy. New parser for OpenCode session exports; `MSA_MEMORY_OPENCODE_BIN`.
+- README: a per-agent support matrix (ask vs auto-save).
+
 ### Changed
 - Hooks prefer a persistent install (`uv tool install` / `pipx install 0gm-msa-memory`) and fall back to `uvx`; if
   neither is on `PATH` they fail with a message saying what to install. The `uvx` fallback starts in the background,
