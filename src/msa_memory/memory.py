@@ -303,7 +303,10 @@ class Memory:
             if red.counts:
                 kinds = ", ".join(f"{k} {n}" for k, n in sorted(red.counts.items()))
                 lines.append(f"Redacted before buffering: {kinds}.")
-            lines += self._flush(st) if flush else [self._buffer_line(st)]
+            if not flush:
+                lines.append(self._buffer_line(st))
+        if flush:
+            lines += self._flush()
         self.store.log(
             {
                 "event": "save",
@@ -337,8 +340,7 @@ class Memory:
 
     def flush(self) -> str:
         """Send the buffer now if it is big enough (`save` already does this)."""
-        with self.store.locked() as st:
-            return "\n".join(self._flush(st))
+        return "\n".join(self._flush())
 
     def _need(self, st: dict[str, Any]) -> int:
         return int(self.s.flush_tokens / max(0.3, st.get("ratio", 1.0)))
@@ -351,19 +353,35 @@ class Memory:
             f"~{self._need(st):,} estimated tokens."
         )
 
-    def _flush(self, st: dict[str, Any]) -> list[str]:
-        out = []
-        while True:
-            total = sum(est_tokens(m) for m in st["buffer"])
-            if total < self._need(st):
-                out.append(self._buffer_line(st))
-                return out
-            line, ok = self._flush_once(st)
-            out.append(line)
-            if not ok:
-                return out
+    def _flush(self) -> list[str]:
+        """Send full windows of the buffer. The state lock is held only to plan a window and to apply the result,
+        never during the network call (up to MSA_MEMORY_SAVE_TIMEOUT), so asks and other saves are not held up. A
+        separate flush lock keeps two processes from sending the same window; if another process is already
+        saving, this one leaves the buffer to it."""
+        out: list[str] = []
+        with self.store.flush_lock() as got:
+            if not got:
+                with self.store.locked() as st:
+                    return [
+                        "Another process is saving this buffer to wallet memory now; new records go with the next "
+                        "save. " + self._buffer_line(st)
+                    ]
+            while True:
+                with self.store.locked() as st:
+                    total = sum(est_tokens(m) for m in st["buffer"])
+                    if total < self._need(st):
+                        out.append(self._buffer_line(st))
+                        return out
+                    plan = self._plan(st)
+                if isinstance(plan, str):
+                    out.append(plan)
+                    return out
+                line, ok = self._send(plan)
+                out.append(line)
+                if not ok:
+                    return out
 
-    def _flush_once(self, st: dict[str, Any]) -> tuple[str, bool]:
+    def _plan(self, st: dict[str, Any]) -> dict[str, Any] | str:
         buf, need = st["buffer"], self._need(st)
         lead = [LEAD] if buf[0]["role"] == "assistant" else []
         end, tok = 0, 0
@@ -373,9 +391,19 @@ class Memory:
         while end > 0 and buf[end - 1]["role"] != "assistant":  # a window ends on an assistant turn
             end -= 1
         if end == 0:
-            return "The buffer holds one oversized user message with no reply yet; waiting for more.", False
+            return "The buffer holds one oversized user message with no reply yet; waiting for more."
         red = Redactor(entropy=self.s.redact_entropy)  # second pass on the exact body that leaves the machine
         window = lead + [{"role": m["role"], "content": red.redact(m["content"])} for m in buf[:end]]
+        return {
+            "lead": len(lead),
+            "end": end,
+            "tok": tok,
+            "window": window,
+            "sent": [m["content"] for m in buf[:end]],
+        }
+
+    def _send(self, plan: dict[str, Any]) -> tuple[str, bool]:
+        window, end, tok, nlead = plan["window"], plan["end"], plan["tok"], plan["lead"]
         try:
             # No retry on a read timeout: the server may already have saved the window, and resending would save
             # it twice. Rate limits and gateway errors are retried, as the call never reached the model.
@@ -388,7 +416,11 @@ class Memory:
             )
         except RouterError as e:
             self.flush_failed = True
-            st["flushes"].append({"ts": time.time(), "ok": False, "error": str(e)[:300], "sent": len(window)})
+            with self.store.locked() as st:
+                st["flushes"].append(
+                    {"ts": time.time(), "ok": False, "error": str(e)[:300], "sent": len(window)}
+                )
+                kept = len(st["buffer"])
             self.store.log({"event": "flush_failed", "error": str(e)[:300], "status": e.status})
             hint = ""
             if e.quota:
@@ -398,11 +430,7 @@ class Memory:
                 )
             elif e.maybe_processed:
                 hint = " The server may still have saved it; if so, the next flush will save these messages again."
-            return (
-                f"Flush FAILED, nothing removed from the buffer ({len(buf)} messages kept): {e}.{hint}",
-                False,
-            )
-        st["spent_usd"] = round(st.get("spent_usd", 0.0) + r.usd, 6)
+            return f"Flush FAILED, nothing removed from the buffer ({kept} messages kept): {e}.{hint}", False
         ac = r.auto_compact
         archived = int(ac.get("newly_archived_messages") or 0)
         rec = {
@@ -419,31 +447,46 @@ class Memory:
             "secs": round(r.secs, 1),
             "request_id": r.request_id,
         }
-        if ac.get("status") == "compacted" and archived:
-            real = max(0, min(archived - len(lead), end))
-            del buf[:real]
-            rec.update(ok=True, archived=real)
-            st["flushes"].append(rec)
-            self.store.log({"event": "flush", **rec})
-            left = sum(est_tokens(m) for m in buf)
-            return (
-                f"Saved {real} of {end} messages to wallet memory (status compacted, ${r.usd:.4f}, {r.secs:.0f}s). "
-                f"{len(buf)} messages (~{left:,} est. tokens) stay buffered: the server keeps the newest turns "
-                "active and does not archive them."
-            ), True
-        rec["ok"] = False
-        st["flushes"].append(rec)
-        self.store.log({"event": "flush_not_saved", **rec})
-        server = int(ac.get("active_prompt_tokens") or 0)
-        if (
-            server and server < SERVER_THRESHOLD
-        ):  # chars/4 overestimates code: learn the ratio and wait for more
-            st["ratio"] = max(0.3, min(1.0, server / max(tok, 1)))
-        return (
-            f"Flush did NOT save: status {ac.get('status')!r}, server counted {server:,} tokens "
-            f"(threshold {SERVER_THRESHOLD:,}). Nothing archived; buffer kept ({len(buf)} messages). "
-            f"It will be sent again at ~{self._need(st):,} estimated tokens."
-        ), False
+        with self.store.locked() as st:
+            buf = st["buffer"]
+            st["spent_usd"] = round(st.get("spent_usd", 0.0) + r.usd, 6)
+            if ac.get("status") == "compacted" and archived:
+                real = max(0, min(archived - nlead, end))
+                # Only flushes remove messages and they hold the flush lock, so buf[:end] is still what was sent,
+                # except that a save meanwhile may have appended to the last sent message: keep that remainder.
+                rest = None
+                if real and real <= len(buf):
+                    last, sent_last = buf[real - 1]["content"], plan["sent"][real - 1]
+                    if len(last) > len(sent_last) and last.startswith(sent_last):
+                        rest = {**buf[real - 1], "content": last[len(sent_last) :].lstrip("\n")}
+                del buf[:real]
+                if rest and rest["content"]:
+                    buf.insert(0, rest)
+                rec.update(ok=True, archived=real)
+                st["flushes"].append(rec)
+                left = sum(est_tokens(m) for m in buf)
+                line = (
+                    f"Saved {real} of {end} messages to wallet memory (status compacted, ${r.usd:.4f}, {r.secs:.0f}s). "
+                    f"{len(buf)} messages (~{left:,} est. tokens) stay buffered: the server keeps the newest turns "
+                    "active and does not archive them."
+                )
+                ok = True
+            else:
+                rec["ok"] = False
+                st["flushes"].append(rec)
+                server = int(ac.get("active_prompt_tokens") or 0)
+                if (
+                    server and server < SERVER_THRESHOLD
+                ):  # chars/4 overestimates code: learn the ratio, wait for more
+                    st["ratio"] = max(0.3, min(1.0, server / max(tok, 1)))
+                line = (
+                    f"Flush did NOT save: status {ac.get('status')!r}, server counted {server:,} tokens "
+                    f"(threshold {SERVER_THRESHOLD:,}). Nothing archived; buffer kept ({len(buf)} messages). "
+                    f"It will be sent again at ~{self._need(st):,} estimated tokens."
+                )
+                ok = False
+        self.store.log({"event": "flush" if ok else "flush_not_saved", **rec})
+        return line, ok
 
     # ---------- status ----------
 

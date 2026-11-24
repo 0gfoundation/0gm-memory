@@ -26,6 +26,14 @@ if os.name == "nt":
         fh.seek(0)
         msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
 
+    def _try_lock(fh) -> bool:
+        fh.seek(0)
+        try:
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+
 else:
     import fcntl
 
@@ -34,6 +42,13 @@ else:
 
     def _unlock(fh) -> None:
         fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+    def _try_lock(fh) -> bool:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
 
 
 MAX_SOURCES = 2000  # transcripts remembered in `seen`; the oldest are forgotten first
@@ -64,7 +79,7 @@ class Store:
         self.dir = Path(wallet_dir)
         _private_dir(self.dir)
         self.state_path = self.dir / "state.json"
-        self.lock_path = self.dir / "lock"
+        self.lock_path = self.dir / "lock"  # state.json; held briefly, never across a network call
         self.log_path = self.dir / "log.jsonl"
 
     @contextlib.contextmanager
@@ -78,6 +93,18 @@ class Store:
                 self._write(st)
             finally:
                 _unlock(lk)
+
+    @contextlib.contextmanager
+    def flush_lock(self) -> Iterator[bool]:
+        """Held for the whole of a save to the wallet, separate from the state lock. Yields False, without
+        waiting, when another process holds it."""
+        with open(self.dir / "flush.lock", "a+") as lk:
+            got = _try_lock(lk)
+            try:
+                yield got
+            finally:
+                if got:
+                    _unlock(lk)
 
     def read(self) -> dict[str, Any]:
         """A snapshot without taking the lock, for status display."""

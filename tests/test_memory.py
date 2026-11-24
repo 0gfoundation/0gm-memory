@@ -404,3 +404,65 @@ def test_shortened_quote_is_still_dated(settings, make_client):
         flush=False,
     )
     assert m.ask("port").text.startswith("[2026-09-03] User:")
+
+
+# ---------- concurrency: the state lock is never held across a network call ----------
+
+
+class SlowTransport:
+    """Blocks the save call until released; answers asks at once."""
+
+    def __init__(self, archived):
+        import threading
+
+        self.started, self.release = threading.Event(), threading.Event()
+        self.archived = archived
+
+    def __call__(self, req, timeout):
+        body = json.loads(req.data)
+        if body["max_tokens"] == 400:  # a save
+            self.started.set()
+            assert self.release.wait(10)
+            return 200, json.dumps(compacted(self.archived)).encode()
+        return 200, json.dumps(answer("NO RELEVANT MESSAGES.")).encode()
+
+
+def _flush_in_thread(m, n=12):
+    import threading
+
+    out = {}
+    t = threading.Thread(target=lambda: out.setdefault("r", m.add_records("s1", records(n, size=800))))
+    t.start()
+    return t, out
+
+
+def test_ask_and_status_are_not_blocked_by_a_running_save(settings, make_client):
+    slow = SlowTransport(5)
+    saver = mem(settings, slow, make_client)
+    t, out = _flush_in_thread(saver)
+    assert slow.started.wait(10)
+    other = mem(settings, slow, make_client)  # a second process on the same wallet
+    assert "NO RELEVANT MESSAGES" in other.ask("anything").text  # would hang if the state lock were held
+    assert other.status()["buffered_messages"] == 12
+    second = other.add_records("s2", records(2, prefix="x"))  # buffering still works; it does not send twice
+    assert "Another process is saving" in second
+    slow.release.set()
+    t.join(10)
+    assert "Saved 5 of" in out["r"]
+    st = other.status()
+    assert st["memories_used"] == 1 and st["buffered_messages"] == 12 - 5 + 2
+
+
+def test_record_appended_to_the_message_in_flight_is_kept(settings, make_client):
+    slow = SlowTransport(10)  # 10 records just pass the 2,000-token window, and the server archives all of them
+    saver = mem(settings, slow, make_client)
+    t, out = _flush_in_thread(saver, n=10)
+    assert slow.started.wait(10)
+    other = mem(settings, slow, make_client)
+    # the buffer ends on an assistant message; another assistant record for it is merged into that message
+    other.add_records("s3", [Record("late", "assistant", "LATE ASSISTANT TEXT", "2026-10-02")], flush=False)
+    slow.release.set()
+    t.join(10)
+    buf = other.store.read()["buffer"]
+    assert "Saved 10 of 10" in out["r"]
+    assert [m["content"] for m in buf] == ["LATE ASSISTANT TEXT"]
