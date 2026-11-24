@@ -1,0 +1,29 @@
+[
+  {
+    "name": "ask_memory",
+    "description": "Search this project's long-term memory (a 0GM-MSA wallet holding past agent sessions). Returns VERBATIM quotes of the relevant past messages, each with its session date, or NO RELEVANT MESSAGES. It does not answer: reason over the quotes yourself. Slow (seconds on a small wallet, up to about 100 s on a large one) and costs about $0.003 to $0.03 per call, so ask one specific, self-contained question rather than many small ones. Recent sessions may still be buffered locally; matches from the buffer are listed separately.",
+    "arguments": [
+      {
+        "name": "query",
+        "type": "string",
+        "desc": "What to look for: a specific description of the past messages you need, with any names, files or identifiers you know."
+      }
+    ]
+  },
+  {
+    "name": "save_session",
+    "description": "Add a session transcript (Claude Code or Codex JSONL, or JSONL of {role, content, timestamp}) to this project's memory buffer. Secrets are redacted first. The buffer is written to wallet memory once it passes about 70K tokens; the reply says what was buffered and what was saved. Safe to call twice on one file: only new records are added.",
+    "arguments": [
+      {
+        "name": "transcript_path",
+        "type": "string",
+        "desc": "Absolute path to the JSONL file."
+      }
+    ]
+  },
+  {
+    "name": "memory_status",
+    "description": "What is buffered locally, what has been saved to wallet memory, the quota used and the last save. Free: no network call.",
+    "arguments": []
+  }
+]

@@ -1,0 +1,23 @@
+# Draft entry for github.com/docker/mcp-registry: servers/0gm-msa-memory/server.yaml
+# Fill in source.commit with the 40-character commit of the release before submitting.
+name: 0gm-msa-memory
+image: mcp/0gm-msa-memory
+type: server
+meta:
+  category: productivity
+  tags:
+    - memory
+    - agents
+about:
+  title: 0GM-MSA Memory
+  description: Long-term memory for coding agents in a 0GM-MSA wallet. Returns dated, verbatim quotes of past sessions.
+  icon: ""  # the logo URL, to be supplied
+source:
+  project: https://github.com/0gfoundation/0gm-msa-memory
+  commit: 0000000000000000000000000000000000000000
+config:
+  description: An API key from pc.0g.ai for a wallet used only by this project.
+  secrets:
+    - name: 0gm-msa-memory.api_key
+      env: MSA_MEMORY_KEY
+      example: <MSA_MEMORY_KEY>
