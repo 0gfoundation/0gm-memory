@@ -46,7 +46,7 @@ path = "src/msa_memory/__init__.py"
 packages = ["src/msa_memory"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "README.md", "LICENSE", "CHANGELOG.md", "PRIVACY.md", "SECURITY.md"]
+include = ["/src", "/tests", "/README.md", "/LICENSE", "/CHANGELOG.md", "/PRIVACY.md", "/SECURITY.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
