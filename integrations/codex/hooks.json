@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "uvx 0gm-msa-memory hook", "timeout": 3 }] }
+    ],
+    "PreCompact": [
+      { "hooks": [{ "type": "command", "command": "uvx 0gm-msa-memory hook", "timeout": 30 }] }
+    ]
+  }
+}

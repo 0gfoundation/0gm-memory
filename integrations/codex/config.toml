@@ -1,0 +1,7 @@
+# Add to ~/.codex/config.toml (all projects) or .codex/config.toml in a trusted project.
+[mcp_servers.0gm-msa-memory]
+command = "uvx"
+args = ["0gm-msa-memory", "serve"]
+env_vars = ["MSA_MEMORY_KEY"]   # passed through from the shell that starts Codex
+startup_timeout_sec = 30         # the first uvx run downloads the package
+tool_timeout_sec = 300           # ask_memory can take over a minute on a large wallet
