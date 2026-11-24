@@ -110,6 +110,30 @@ _STOPWORDS = set(
     ]
 )
 
+# Words agents put in memory queries that say how to search, not what for ("find dated verbatim messages ...").
+_QUERY_FILLER = {
+    "find", "dated", "verbatim", "quote", "quotes", "quoted", "message", "messages", "project", "projects",
+    "explain", "explains", "explaining", "explained", "past", "earlier", "previous", "relevant", "specific",
+    "discussed", "discussion", "mention", "mentioned", "mentions", "session", "sessions", "memory", "said",
+    "looking", "search", "show", "tell", "give", "need", "want",
+}  # fmt: skip
+
+
+SNIPPET_CHARS = 1000
+
+
+def _snippet(content: str, low: str, hit: list[str]) -> str:
+    """The whole message if it fits in SNIPPET_CHARS, else a window that size centred on the matched words."""
+    flat = " ".join(content.split())
+    if len(flat) <= SNIPPET_CHARS:
+        return flat
+    lowflat = " ".join(low.split())
+    spots = sorted(p for p in (lowflat.find(w) for w in hit) if p >= 0) or [0]
+    mid = (spots[0] + spots[-1]) // 2 if spots[-1] - spots[0] < SNIPPET_CHARS else spots[0]
+    start = max(0, min(mid - SNIPPET_CHARS // 2, len(flat) - SNIPPET_CHARS))
+    out = flat[start : start + SNIPPET_CHARS]
+    return ("[...] " if start else "") + out + (" [...]" if start + SNIPPET_CHARS < len(flat) else "")
+
 
 class MemoryError_(Exception):
     """A user-facing failure (bad input, disabled). The message is safe to show."""
@@ -154,6 +178,7 @@ class Memory:
         )
         self.store = Store(settings.wallet_dir)
         self.index = DateIndex(settings.wallet_dir / "dates.sqlite")
+        self.flush_failed = False  # set when a save to the wallet fails; the CLI exits non-zero
 
     # ---------- redaction ----------
 
@@ -176,6 +201,9 @@ class Memory:
             [{"role": "user", "content": ASK_PROMPT.format(query=clean_query)}],
             max_tokens=6000,
             timeout=self.s.ask_timeout,
+            # A lookup that timed out once would most likely time out again: retrying turned a 300 s limit into up
+            # to 25 minutes inside an agent's tool call. Rate limits and gateway errors are still retried.
+            retry_on_timeout=False,
         )
         text, corrected = self.index.correct(reply.text or "(empty reply from MSA)")
         hits = self._local_hits(clean_query)
@@ -199,7 +227,12 @@ class Memory:
 
     def _local_hits(self, query: str, limit: int = 5) -> list[str]:
         """Buffered messages sharing most of the query's rarer words: they are not in wallet memory yet."""
-        words = {w for w in re.findall(r"[A-Za-z0-9_]{4,}", query.lower()) if w not in _STOPWORDS}
+        words = {
+            w for w in re.findall(r"[A-Za-z0-9_]{4,}", query.lower()) if w not in _STOPWORDS | _QUERY_FILLER
+        }
+        words |= {
+            w.lower() for w in re.findall(r"\b[A-Z0-9]{3}\b", query) if not w.isdigit()
+        }  # UTC, WAL, CSV
         if not words:
             return []
         need = max(1, min(len(words), max(2, (len(words) + 1) // 2)))
@@ -210,8 +243,7 @@ class Memory:
             low = content.lower()
             hit = [w for w in words if re.search(r"(?<![a-z0-9])" + re.escape(w), low)]
             if len(hit) >= need:
-                pos = min(low.find(w) for w in hit)
-                snippet = content[max(0, pos - 120) : pos + 240].replace("\n", " ").strip()
+                snippet = _snippet(content, low, hit)
                 scored.append((len(hit), f"[{m.get('date') or 'undated'}] {m['role'].title()}: {snippet}"))
         scored.sort(key=lambda x: -x[0])
         return [s for _, s in scored[:limit]]
@@ -274,7 +306,10 @@ class Memory:
             if red.counts:
                 kinds = ", ".join(f"{k} {n}" for k, n in sorted(red.counts.items()))
                 lines.append(f"Redacted before buffering: {kinds}.")
-            lines += self._flush(st) if flush else [self._buffer_line(st)]
+            if not flush:
+                lines.append(self._buffer_line(st))
+        if flush:
+            lines += self._flush()
         self.store.log(
             {
                 "event": "save",
@@ -308,8 +343,7 @@ class Memory:
 
     def flush(self) -> str:
         """Send the buffer now if it is big enough (`save` already does this)."""
-        with self.store.locked() as st:
-            return "\n".join(self._flush(st))
+        return "\n".join(self._flush())
 
     def _need(self, st: dict[str, Any]) -> int:
         return int(self.s.flush_tokens / max(0.3, st.get("ratio", 1.0)))
@@ -322,19 +356,35 @@ class Memory:
             f"~{self._need(st):,} estimated tokens."
         )
 
-    def _flush(self, st: dict[str, Any]) -> list[str]:
-        out = []
-        while True:
-            total = sum(est_tokens(m) for m in st["buffer"])
-            if total < self._need(st):
-                out.append(self._buffer_line(st))
-                return out
-            line, ok = self._flush_once(st)
-            out.append(line)
-            if not ok:
-                return out
+    def _flush(self) -> list[str]:
+        """Send full windows of the buffer. The state lock is held only to plan a window and to apply the result,
+        never during the network call (up to MSA_MEMORY_SAVE_TIMEOUT), so asks and other saves are not held up. A
+        separate flush lock keeps two processes from sending the same window; if another process is already
+        saving, this one leaves the buffer to it."""
+        out: list[str] = []
+        with self.store.flush_lock() as got:
+            if not got:
+                with self.store.locked() as st:
+                    return [
+                        "Another process is saving this buffer to wallet memory now; new records go with the next "
+                        "save. " + self._buffer_line(st)
+                    ]
+            while True:
+                with self.store.locked() as st:
+                    total = sum(est_tokens(m) for m in st["buffer"])
+                    if total < self._need(st):
+                        out.append(self._buffer_line(st))
+                        return out
+                    plan = self._plan(st)
+                if isinstance(plan, str):
+                    out.append(plan)
+                    return out
+                line, ok = self._send(plan)
+                out.append(line)
+                if not ok:
+                    return out
 
-    def _flush_once(self, st: dict[str, Any]) -> tuple[str, bool]:
+    def _plan(self, st: dict[str, Any]) -> dict[str, Any] | str:
         buf, need = st["buffer"], self._need(st)
         lead = [LEAD] if buf[0]["role"] == "assistant" else []
         end, tok = 0, 0
@@ -344,9 +394,19 @@ class Memory:
         while end > 0 and buf[end - 1]["role"] != "assistant":  # a window ends on an assistant turn
             end -= 1
         if end == 0:
-            return "The buffer holds one oversized user message with no reply yet; waiting for more.", False
+            return "The buffer holds one oversized user message with no reply yet; waiting for more."
         red = Redactor(entropy=self.s.redact_entropy)  # second pass on the exact body that leaves the machine
         window = lead + [{"role": m["role"], "content": red.redact(m["content"])} for m in buf[:end]]
+        return {
+            "lead": len(lead),
+            "end": end,
+            "tok": tok,
+            "window": window,
+            "sent": [m["content"] for m in buf[:end]],
+        }
+
+    def _send(self, plan: dict[str, Any]) -> tuple[str, bool]:
+        window, end, tok, nlead = plan["window"], plan["end"], plan["tok"], plan["lead"]
         try:
             # No retry on a read timeout: the server may already have saved the window, and resending would save
             # it twice. Rate limits and gateway errors are retried, as the call never reached the model.
@@ -358,7 +418,12 @@ class Memory:
                 retry_on_timeout=False,
             )
         except RouterError as e:
-            st["flushes"].append({"ts": time.time(), "ok": False, "error": str(e)[:300], "sent": len(window)})
+            self.flush_failed = True
+            with self.store.locked() as st:
+                st["flushes"].append(
+                    {"ts": time.time(), "ok": False, "error": str(e)[:300], "sent": len(window)}
+                )
+                kept = len(st["buffer"])
             self.store.log({"event": "flush_failed", "error": str(e)[:300], "status": e.status})
             hint = ""
             if e.quota:
@@ -368,11 +433,7 @@ class Memory:
                 )
             elif e.maybe_processed:
                 hint = " The server may still have saved it; if so, the next flush will save these messages again."
-            return (
-                f"Flush FAILED, nothing removed from the buffer ({len(buf)} messages kept): {e}.{hint}",
-                False,
-            )
-        st["spent_usd"] = round(st.get("spent_usd", 0.0) + r.usd, 6)
+            return f"Flush FAILED, nothing removed from the buffer ({kept} messages kept): {e}.{hint}", False
         ac = r.auto_compact
         archived = int(ac.get("newly_archived_messages") or 0)
         rec = {
@@ -389,31 +450,46 @@ class Memory:
             "secs": round(r.secs, 1),
             "request_id": r.request_id,
         }
-        if ac.get("status") == "compacted" and archived:
-            real = max(0, min(archived - len(lead), end))
-            del buf[:real]
-            rec.update(ok=True, archived=real)
-            st["flushes"].append(rec)
-            self.store.log({"event": "flush", **rec})
-            left = sum(est_tokens(m) for m in buf)
-            return (
-                f"Saved {real} of {end} messages to wallet memory (status compacted, ${r.usd:.4f}, {r.secs:.0f}s). "
-                f"{len(buf)} messages (~{left:,} est. tokens) stay buffered: the server keeps the newest turns "
-                "active and does not archive them."
-            ), True
-        rec["ok"] = False
-        st["flushes"].append(rec)
-        self.store.log({"event": "flush_not_saved", **rec})
-        server = int(ac.get("active_prompt_tokens") or 0)
-        if (
-            server and server < SERVER_THRESHOLD
-        ):  # chars/4 overestimates code: learn the ratio and wait for more
-            st["ratio"] = max(0.3, min(1.0, server / max(tok, 1)))
-        return (
-            f"Flush did NOT save: status {ac.get('status')!r}, server counted {server:,} tokens "
-            f"(threshold {SERVER_THRESHOLD:,}). Nothing archived; buffer kept ({len(buf)} messages). "
-            f"It will be sent again at ~{self._need(st):,} estimated tokens."
-        ), False
+        with self.store.locked() as st:
+            buf = st["buffer"]
+            st["spent_usd"] = round(st.get("spent_usd", 0.0) + r.usd, 6)
+            if ac.get("status") == "compacted" and archived:
+                real = max(0, min(archived - nlead, end))
+                # Only flushes remove messages and they hold the flush lock, so buf[:end] is still what was sent,
+                # except that a save meanwhile may have appended to the last sent message: keep that remainder.
+                rest = None
+                if real and real <= len(buf):
+                    last, sent_last = buf[real - 1]["content"], plan["sent"][real - 1]
+                    if len(last) > len(sent_last) and last.startswith(sent_last):
+                        rest = {**buf[real - 1], "content": last[len(sent_last) :].lstrip("\n")}
+                del buf[:real]
+                if rest and rest["content"]:
+                    buf.insert(0, rest)
+                rec.update(ok=True, archived=real)
+                st["flushes"].append(rec)
+                left = sum(est_tokens(m) for m in buf)
+                line = (
+                    f"Saved {real} of {end} messages to wallet memory (status compacted, ${r.usd:.4f}, {r.secs:.0f}s). "
+                    f"{len(buf)} messages (~{left:,} est. tokens) stay buffered: the server keeps the newest turns "
+                    "active and does not archive them."
+                )
+                ok = True
+            else:
+                rec["ok"] = False
+                st["flushes"].append(rec)
+                server = int(ac.get("active_prompt_tokens") or 0)
+                if (
+                    server and server < SERVER_THRESHOLD
+                ):  # chars/4 overestimates code: learn the ratio, wait for more
+                    st["ratio"] = max(0.3, min(1.0, server / max(tok, 1)))
+                line = (
+                    f"Flush did NOT save: status {ac.get('status')!r}, server counted {server:,} tokens "
+                    f"(threshold {SERVER_THRESHOLD:,}). Nothing archived; buffer kept ({len(buf)} messages). "
+                    f"It will be sent again at ~{self._need(st):,} estimated tokens."
+                )
+                ok = False
+        self.store.log({"event": "flush" if ok else "flush_not_saved", **rec})
+        return line, ok
 
     # ---------- status ----------
 
@@ -437,6 +513,7 @@ class Memory:
             "spent_usd": round(st.get("spent_usd", 0.0), 6),
             "last_flush": last,
             "disabled": disabled_globally(),
+            "scope": "this state folder only; other state folders on the same wallet count their own",
         }
 
     def status_text(self) -> str:
@@ -447,7 +524,10 @@ class Memory:
             f"(sent at ~{s['flush_at_est_tokens']:,}).",
             f"Saved: {s['saved_messages']} messages in {s['memories_used']} of {s['memory_quota']} memories; "
             f"{s['failed_flushes']} flushes failed.",
-            f"Transcripts seen: {s['sources_seen']}. Spent from this machine: ${s['spent_usd']:.4f}.",
+            f"Transcripts seen: {s['sources_seen']}. Spent from this state folder: ${s['spent_usd']:.4f}.",
+            "These numbers cover this state folder only. Another agent on the same wallet with its own folder (Hermes "
+            "keeps one under $HERMES_HOME; MSA_MEMORY_HOME also changes it) counts its own saves and spend, and the "
+            f"wallet's {s['memory_quota']}-memory quota is shared by all of them.",
         ]
         if s["last_flush"]:
             lf = s["last_flush"]

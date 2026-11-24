@@ -32,7 +32,7 @@ dependencies = []
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
-0gm-msa-memory = "msa_memory.cli:main"
+0gm-msa-memory = "msa_memory.entry:main"
 
 [project.urls]
 Homepage = "https://github.com/0gfoundation/0gm-msa-memory"

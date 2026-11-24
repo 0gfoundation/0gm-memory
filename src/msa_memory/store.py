@@ -26,6 +26,14 @@ if os.name == "nt":
         fh.seek(0)
         msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
 
+    def _try_lock(fh) -> bool:
+        fh.seek(0)
+        try:
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+
 else:
     import fcntl
 
@@ -34,6 +42,13 @@ else:
 
     def _unlock(fh) -> None:
         fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+    def _try_lock(fh) -> bool:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
 
 
 MAX_SOURCES = 2000  # transcripts remembered in `seen`; the oldest are forgotten first
@@ -64,7 +79,7 @@ class Store:
         self.dir = Path(wallet_dir)
         _private_dir(self.dir)
         self.state_path = self.dir / "state.json"
-        self.lock_path = self.dir / "lock"
+        self.lock_path = self.dir / "lock"  # state.json; held briefly, never across a network call
         self.log_path = self.dir / "log.jsonl"
 
     @contextlib.contextmanager
@@ -78,6 +93,18 @@ class Store:
                 self._write(st)
             finally:
                 _unlock(lk)
+
+    @contextlib.contextmanager
+    def flush_lock(self) -> Iterator[bool]:
+        """Held for the whole of a save to the wallet, separate from the state lock. Yields False, without
+        waiting, when another process holds it."""
+        with open(self.dir / "flush.lock", "a+") as lk:
+            got = _try_lock(lk)
+            try:
+                yield got
+            finally:
+                if got:
+                    _unlock(lk)
 
     def read(self) -> dict[str, Any]:
         """A snapshot without taking the lock, for status display."""
@@ -100,13 +127,20 @@ class Store:
             st["seen"].pop(order.pop(0), None)
         st["flushes"] = st["flushes"][-MAX_FLUSH_RECORDS:]
         tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(st, ensure_ascii=False, indent=1))
+            f.flush()
+            os.fsync(
+                f.fileno()
+            )  # so a crash or power cut leaves the old state or the new one, never an empty file
         if os.name != "nt":
             with contextlib.suppress(OSError):
                 os.chmod(tmp, 0o600)
         os.replace(tmp, self.state_path)
 
     def log(self, event: dict[str, Any]) -> None:
-        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **event}
+        # The log's own ISO timestamp always wins; a flush record's float "ts" is kept as "at".
+        extra = {("at" if k == "ts" else k): v for k, v in event.items()}
+        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **extra}
         with open(self.log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

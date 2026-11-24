@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import urllib.error
 
 import pytest
@@ -47,6 +48,24 @@ def test_bad_request_not_retried(make_client):
 def test_network_error_retried(make_client):
     tr = FakeTransport([urllib.error.URLError("connection refused"), (200, answer("ok"))])
     assert make_client(tr).chat("m", [], max_tokens=10, timeout=5).text == "ok"
+
+
+@pytest.mark.parametrize(
+    "err",
+    [
+        urllib.error.URLError(__import__("socket").gaierror(8, "nodename nor servname provided")),
+        urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")),
+        ConnectionRefusedError(61, "Connection refused"),
+    ],
+)
+def test_no_network_fails_at_once(make_client, err):
+    tr = FakeTransport([err, (200, answer("ok"))])
+    slept = []
+    c = make_client(tr)
+    c.sleep = slept.append
+    with pytest.raises(RouterError) as e:
+        c.chat("m", [], max_tokens=10, timeout=5)
+    assert "network error" in str(e.value) and len(tr.requests) == 1 and slept == []
 
 
 def test_error_message_never_contains_key(make_client):
@@ -104,12 +123,20 @@ def test_wallet_dir_is_per_key_and_under_data_root(tmp_path):
     assert str(a.wallet_dir).startswith(str(data_root()))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="pathlib cannot build POSIX paths on Windows")
 def test_data_root_platforms(monkeypatch, tmp_path):
     monkeypatch.delenv("MSA_MEMORY_HOME")
     monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr("os.name", "posix")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert data_root() == tmp_path / "xdg" / "0gm-msa-memory"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows data directory")
+def test_data_root_windows(monkeypatch, tmp_path):
+    monkeypatch.delenv("MSA_MEMORY_HOME")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert data_root() == tmp_path / "local" / "0gm-msa-memory"
 
 
 def test_ignore_file(tmp_path):
@@ -164,3 +191,39 @@ def test_date_index_handles_elided_quotes(tmp_path):
 def test_date_index_empty(tmp_path):
     idx = DateIndex(tmp_path / "none.sqlite")
     assert idx.correct('[2026-01-01] User: "x"') == ('[2026-01-01] User: "x"', 0)
+
+
+def test_codex_snippet_passes_every_setting_the_package_reads():
+    """Codex gives MCP servers only the variables in env_vars; a setting missing there splits server and hooks."""
+    import re
+    from pathlib import Path
+
+    tomllib = pytest.importorskip("tomllib")  # Python 3.11+
+
+    root = Path(__file__).resolve().parents[1]
+    cfg = tomllib.loads((root / "integrations" / "codex" / "config.toml").read_text())
+    passed = set(cfg["mcp_servers"]["0gm-msa-memory"]["env_vars"])
+    read = set()
+    for f in (root / "src" / "msa_memory").glob("*.py"):
+        read |= set(re.findall(r"[\"']((?:MSA_[A-Z_]+)|ZG_API_KEY)[\"']", f.read_text()))
+    # set by the Claude Code plugin / not a variable / read only by the hook worker for OpenCode
+    read -= {"MSA_MEMORY_PLUGIN_KEY", "MSA_CLEAR_MEMORY", "MSA_MEMORY_OPENCODE_BIN"}
+    assert read <= passed, sorted(read - passed)
+
+
+def test_cursor_configs_use_one_documented_interpolation_form():
+    """Cursor documents ${env:NAME} for mcp.json; the plugin file, the README block and the deeplinks must agree."""
+    import base64
+    import json
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    plugin = json.loads((root / "integrations" / "cursor" / "mcp.json").read_text())
+    assert plugin["mcpServers"]["0gm-msa-memory"]["env"]["MSA_MEMORY_KEY"] == "${env:MSA_MEMORY_KEY}"
+    docs = (root / "README.md").read_text() + (root / "integrations" / "cursor" / "README.md").read_text()
+    links = re.findall(r"cursor-deeplink/mcp/install\?name=0gm-msa-memory&config=([A-Za-z0-9+/=]+)", docs)
+    assert len(links) >= 2
+    for b in links:
+        assert json.loads(base64.b64decode(b))["env"]["MSA_MEMORY_KEY"] == "${env:MSA_MEMORY_KEY}"
+    assert "${MSA_MEMORY_KEY}" not in docs

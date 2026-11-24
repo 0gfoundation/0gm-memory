@@ -49,6 +49,28 @@ STATUS_SCHEMA = {
 }
 
 
+def _recall_only(messages) -> bool:
+    """True when the last turn's only tool calls were this provider's own (msa_ask_memory, msa_memory_status).
+    `messages` is Hermes's OpenAI-style history; the turn is everything after the last user message."""
+    if not messages:
+        return False
+    from msa_memory.transcripts import is_own_tool
+
+    own = other = 0
+    for m in reversed(messages):
+        if not isinstance(m, dict):
+            continue
+        if m.get("role") == "user":
+            break
+        for call in m.get("tool_calls") or []:
+            fn = (call or {}).get("function") or {}
+            if is_own_tool(fn.get("name") or call.get("name"), fn.get("arguments")):
+                own += 1
+            else:
+                other += 1
+    return bool(own) and not other
+
+
 def _tool_error(msg: str) -> str:
     return json.dumps({"error": str(msg)[:2000]}, ensure_ascii=False)
 
@@ -72,7 +94,11 @@ class MsaMemoryProvider(MemoryProvider):
 
     def unavailable_reason(self) -> str:
         if importlib.util.find_spec("msa_memory") is None:
-            return "The 0gm-msa-memory package is not installed; reinstall the plugin to install its dependencies."
+            return (
+                "The 0gm-msa-memory Python package is not importable from Hermes's environment. It is this plugin's "
+                "declared dependency (python_dependencies in plugin.yaml, from PyPI); see the plugin README for how "
+                "to install it."
+            )
         return f"Set {KEY_ENV} (hermes memory setup) to an API key from https://pc.0g.ai."
 
     def initialize(self, session_id: str, **kwargs) -> None:
@@ -132,6 +158,9 @@ class MsaMemoryProvider(MemoryProvider):
         self._turn += 1
         sid = session_id or self._session_id or "session"
         today = datetime.date.today().isoformat()
+        if _recall_only(messages):
+            # The answer restates memory quotes; saving it would echo old answers back in later lookups.
+            assistant_content = ""
         records = [
             Record(f"{sid}:{self._turn}:u", "user", user_content or "", today),
             Record(f"{sid}:{self._turn}:a", "assistant", assistant_content or "", today),

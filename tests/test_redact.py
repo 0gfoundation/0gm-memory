@@ -138,3 +138,30 @@ def test_idempotent():
     text = "key " + fake_secrets()["openai"] + " DB_PASSWORD=" + rand(12)
     once = redact(text)
     assert redact(once) == once
+
+
+def test_password_said_in_a_sentence():
+    pw = "forklift-" + rand(6) + "-" + rand(4, string.digits)
+    out = redact(f"Note: the dock wifi password is {pw}, don't write it down.")
+    assert pw not in out and "[REDACTED:secret]" in out
+    assert redact(f"The API key was `{rand(10)}9x`.").count("[REDACTED:secret]") == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The password is required.",
+        "the token is expired",
+        "This secret is safe with me",
+        "the pin is missing",
+    ],
+)
+def test_ordinary_sentences_about_secrets_are_kept(text):
+    assert redact(text) == text
+
+
+@pytest.mark.parametrize("name", ["original_token_count", "tokenLimit", "password_length", "auth_usage"])
+def test_names_that_measure_a_secret_are_not_secret(name):
+    assert not sensitive_name(name)
+    text = f'"{name}": 48213'
+    assert redact(text) == text

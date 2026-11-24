@@ -8,7 +8,7 @@ question, quoted word for word with their dates.
 [![PyPI](https://img.shields.io/pypi/v/0gm-msa-memory)](https://pypi.org/project/0gm-msa-memory/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Works with Claude Code, Codex, Cursor, Cline, Hermes Agent and any MCP client.
+Works with Claude Code, Codex, OpenCode, Cursor, Cline, Hermes Agent and any MCP client.
 
 <!-- mcp-name: io.github.0gfoundation/0gm-msa-memory -->
 
@@ -19,7 +19,8 @@ to write down or what a chunker cut out. [0GM-MSA](https://github.com/0gfoundati
 conversations in the model's own memory, in-model memory of up to 120M tokens per wallet, and reads from it when
 asked. This package is the plumbing that makes that useful to a coding agent:
 
-- **Saves sessions without you thinking about it.** Hooks for Claude Code and Codex, a provider for Hermes.
+- **Saves sessions without you thinking about it.** Hooks for Claude Code and Codex, a plugin for OpenCode, a
+  provider for Hermes.
 - **Returns evidence, not a summary.** `ask_memory` returns dated, verbatim quotes, so the agent reasons over what was
   actually said.
 - **Keeps secrets on your machine.** API keys, tokens, private keys and `.env` contents are stripped before anything is
@@ -28,8 +29,22 @@ asked. This package is the plumbing that makes that useful to a coding agent:
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) and an API key from [pc.0g.ai](https://pc.0g.ai) for a wallet that will hold
-only this project's memory ([why](#why-one-wallet-per-project)).
+You need an API key from [pc.0g.ai](https://pc.0g.ai) for a wallet that will hold only this project's memory
+([why](#why-one-wallet-per-project)), Python 3.10 or later, and [uv](https://docs.astral.sh/uv/) (it provides `uvx`,
+which the configs below use to run the server). Install uv with `brew install uv`, or with the one-line installer for
+macOS, Linux or Windows from [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+Then install the command once, so the save hooks start in well under a second (agents give session-end hooks 1.5 to
+3 s, and a first `uvx` run can take longer):
+
+```sh
+uv tool install 0gm-msa-memory      # without uv: pipx install 0gm-msa-memory
+```
+
+Without uv, use `pipx install 0gm-msa-memory` and, in any config below, replace `"command": "uvx", "args":
+["0gm-msa-memory", "serve"]` with `"command": "0gm-msa-memory", "args": ["serve"]`. If neither is on `PATH`, the save
+hooks fail with a message saying what to install; the MCP server simply does not start, and the agent shows it as
+failed to connect.
 
 <details open>
 <summary><b>Claude Code</b> (plugin: MCP server and save hooks)</summary>
@@ -55,13 +70,28 @@ More, including setup without the plugin: [integrations/claude-code](integration
 codex mcp add 0gm-msa-memory --env MSA_MEMORY_KEY="$MSA_MEMORY_KEY" -- uvx 0gm-msa-memory serve
 ```
 
-Save hooks and timeouts: [integrations/codex](integrations/codex/README.md).
+Save hooks: merge [`hooks.json`](integrations/codex/hooks.json) and **trust them** (Codex skips untrusted hooks
+silently, and `codex exec` never asks). How, and the full `env_vars` list: [integrations/codex](integrations/codex/README.md).
+</details>
+
+<details>
+<summary><b>OpenCode</b> (MCP server and a save plugin)</summary>
+
+Add the server to the project's `opencode.json`:
+
+```json
+{ "mcp": { "servers": { "0gm-msa-memory": { "type": "local", "command": ["uvx", "0gm-msa-memory", "serve"],
+  "environment": { "MSA_MEMORY_KEY": "{env:MSA_MEMORY_KEY}" }, "timeout": { "execution": 300000 } } } } }
+```
+
+and copy [`integrations/opencode/plugins/0gm-msa-memory.js`](integrations/opencode/plugins/0gm-msa-memory.js) to
+`.opencode/plugins/` to save sessions. Details: [integrations/opencode](integrations/opencode/README.md).
 </details>
 
 <details>
 <summary><b>Cursor</b></summary>
 
-[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-msa-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbXNhLW1lbW9yeSIsInNlcnZlIl0sImVudiI6eyJNU0FfTUVNT1JZX0tFWSI6IiJ9fQ==),
+[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-msa-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbXNhLW1lbW9yeSIsInNlcnZlIl0sImVudiI6eyJNU0FfTUVNT1JZX0tFWSI6IiR7ZW52Ok1TQV9NRU1PUllfS0VZfSJ9fQ==),
 then set `MSA_MEMORY_KEY`. Details: [integrations/cursor](integrations/cursor/README.md).
 </details>
 
@@ -97,6 +127,20 @@ See [integrations/hermes](integrations/hermes/README.md).
 
 Docker: [integrations/docker](integrations/docker/README.md).
 </details>
+
+### What each agent gets
+
+| Agent | Ask (`ask_memory`) | Auto-save | How sessions are saved | Tested |
+|---|---|---|---|---|
+| Claude Code | yes | yes | `SessionEnd` and `PreCompact` hooks | real sessions, 24 Nov 2026 |
+| Codex CLI | yes | yes, once the hooks are trusted | `SessionEnd` and `PreCompact` hooks on the rollout | real sessions, 24 Nov 2026 |
+| OpenCode | yes | yes | plugin on the `experimental.idle` hook, `opencode session export` | real sessions, 24 Nov 2026 |
+| Hermes Agent | yes (`msa_ask_memory`) | yes | memory provider, `sync_turn` | real sessions, 24 Nov 2026 |
+| Cursor | yes | **no, ask only** | its chat history is not in a format this package reads | manifests only (Cursor not run) |
+| Cline | yes | **no, ask only** | none | not tested |
+| Other MCP clients, Docker | yes | **no, ask only** | `0gm-msa-memory save FILE` by hand, if the client writes a supported transcript | not tested |
+
+Sessions saved from one agent can be asked about from any other on the same key.
 
 Check it: ask your agent to run `memory_status`, or from a shell:
 
@@ -137,7 +181,10 @@ next save. Until then `ask_memory` also searches the local buffer and lists matc
 | `memory_status()` | What is buffered, what is saved, memories used of 64, last save, spend | Free, no network call |
 
 The command line does the same: `0gm-msa-memory ask "..."`, `save FILE...` (or `save --claude`, `save --codex` to
-backfill this folder's sessions), `status`, `hook` (for agent hooks) and `forget`.
+backfill this folder's sessions), `status`, `hook` (for agent hooks) and `forget`. Exit codes: 0 ok, 1 bad input (for
+example a missing transcript), 2 configuration (no key), 3 the router call failed (for `save`: the buffer is kept and
+sent again next time). With no network the call fails at once; rate limits and server errors are retried with
+backoff.
 
 ## Configuration
 
@@ -153,6 +200,7 @@ backfill this folder's sessions), `status`, `hook` (for agent hooks) and `forget
 | `MSA_MEMORY_MAX_RETRIES` | `4` | Retries on 429 and 5xx, with backoff |
 | `MSA_MEMORY_TOOL_RESULT_CHARS` | `1500` | How much of each tool result is kept |
 | `MSA_MEMORY_NO_ENTROPY_REDACTION` | | `1` keeps random-looking strings that match no known secret format |
+| `MSA_MEMORY_OPENCODE_BIN` | `opencode` | OpenCode binary the save worker uses to export a session |
 | `MSA_MEMORY_BASE_URL`, `MSA_MEMORY_MODEL` | `https://router-api.0g.ai/v1`, `0gm-msa-1.1-35b` | |
 
 Key order: `MSA_MEMORY_KEY`, then `MSA_KEY_SERVICE`, then a key entered in plugin settings, then `ZG_API_KEY`. The key
@@ -237,7 +285,8 @@ saves, and your questions when you ask. Nothing is sent while sessions are only 
 $0.018. A busy week with 1M tokens of sessions (about 14 saves) and 30 questions comes to roughly $4.50 for saving
 plus $0.10 to $0.50 for asking, so about $5. A lighter week of 300K tokens and 10 questions is about $1.40. On 18 Nov
 the same kind of save cost $0.001, billed on the ~14K tokens the server kept active. Pricing for memory writes may
-change before launch, and this section will be updated. `memory_status` shows what this machine has spent.
+change before launch, and this section will be updated. `memory_status` shows what has been spent from its state folder (the CLI, MCP server and hooks share one; Hermes
+keeps its own, so each reports its own spend).
 
 **Is this RAG?** No index is built: the model reads its own memory. It is not better than embedding search on the
 benchmark above; it is a different trade: nothing to host, and answers come back as dated quotes.

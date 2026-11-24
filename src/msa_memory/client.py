@@ -118,8 +118,12 @@ class RouterClient:
                         raise last from e
                 else:
                     last = RouterError(f"network error: {reason}", 0)
+                    if _unreachable(reason):
+                        raise last from e
             except (ConnectionError, OSError) as e:
                 last = RouterError(f"network error: {e}", 0)
+                if _unreachable(e):
+                    raise last from e
             else:
                 secs = time.monotonic() - t0
                 if 200 <= status < 300:
@@ -135,6 +139,11 @@ class RouterClient:
                 self.sleep(_backoff(attempt))
         assert last is not None
         raise last
+
+
+def _unreachable(err: object) -> bool:
+    """No network, DNS failure or nothing listening: retrying in a few seconds will not help, so fail at once."""
+    return isinstance(err, (socket.gaierror, ConnectionRefusedError))
 
 
 def _backoff(attempt: int) -> float:
