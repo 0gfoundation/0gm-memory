@@ -475,3 +475,11 @@ def test_ask_timeout_is_not_retried(settings, make_client):
     with pytest.raises(RouterError) as e:
         mem(settings, tr, make_client).ask("q")
     assert "timed out" in str(e.value) and len(tr.requests) == 1
+
+
+def test_log_timestamps_are_always_iso(settings, make_client):
+    m = mem(settings, FakeTransport([(200, compacted(5))]), make_client)
+    m.add_records("s1", records(12, size=800))
+    events = [json.loads(line) for line in m.store.log_path.read_text().splitlines()]
+    assert {e["event"] for e in events} >= {"save", "flush"}
+    assert all(isinstance(e["ts"], str) and e["ts"][:2] == "20" for e in events)

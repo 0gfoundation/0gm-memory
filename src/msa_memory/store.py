@@ -139,6 +139,8 @@ class Store:
         os.replace(tmp, self.state_path)
 
     def log(self, event: dict[str, Any]) -> None:
-        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **event}
+        # The log's own ISO timestamp always wins; a flush record's float "ts" is kept as "at".
+        extra = {("at" if k == "ts" else k): v for k, v in event.items()}
+        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **extra}
         with open(self.log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
