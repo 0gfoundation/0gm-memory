@@ -55,7 +55,8 @@ More, including setup without the plugin: [integrations/claude-code](integration
 codex mcp add 0gm-msa-memory --env MSA_MEMORY_KEY="$MSA_MEMORY_KEY" -- uvx 0gm-msa-memory serve
 ```
 
-Save hooks and timeouts: [integrations/codex](integrations/codex/README.md).
+Save hooks: merge [`hooks.json`](integrations/codex/hooks.json) and **trust them** (Codex skips untrusted hooks
+silently, and `codex exec` never asks). How, and the full `env_vars` list: [integrations/codex](integrations/codex/README.md).
 </details>
 
 <details>

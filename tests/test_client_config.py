@@ -164,3 +164,20 @@ def test_date_index_handles_elided_quotes(tmp_path):
 def test_date_index_empty(tmp_path):
     idx = DateIndex(tmp_path / "none.sqlite")
     assert idx.correct('[2026-01-01] User: "x"') == ('[2026-01-01] User: "x"', 0)
+
+
+def test_codex_snippet_passes_every_setting_the_package_reads():
+    """Codex gives MCP servers only the variables in env_vars; a setting missing there splits server and hooks."""
+    import re
+    from pathlib import Path
+
+    tomllib = pytest.importorskip("tomllib")  # Python 3.11+
+
+    root = Path(__file__).resolve().parents[1]
+    cfg = tomllib.loads((root / "integrations" / "codex" / "config.toml").read_text())
+    passed = set(cfg["mcp_servers"]["0gm-msa-memory"]["env_vars"])
+    read = set()
+    for f in (root / "src" / "msa_memory").glob("*.py"):
+        read |= set(re.findall(r"[\"']((?:MSA_[A-Z_]+)|ZG_API_KEY)[\"']", f.read_text()))
+    read -= {"MSA_MEMORY_PLUGIN_KEY", "MSA_CLEAR_MEMORY"}  # set by the Claude Code plugin / not a variable
+    assert read <= passed, sorted(read - passed)
