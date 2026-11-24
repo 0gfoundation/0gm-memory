@@ -346,3 +346,61 @@ def test_status_says_it_covers_one_state_folder(settings, make_client):
     m = mem(settings, FakeTransport(), make_client)
     assert "this state folder only" in m.status_text()
     assert m.status()["scope"].startswith("this state folder only")
+
+
+# ---------- dates across several sessions ----------
+
+SESSIONS = {
+    "2026-09-03": (
+        "We moved the dev server to port 47831 because the Zebra scanner bridge on the dock PCs hard codes 8080.",
+        "Done: the default port is now 47831 and the env var is PALLET_LEDGER_PORT.",
+    ),
+    "2026-10-15": (
+        "Pin tabulate to 0.9.0, because 0.10.0 changed the github table padding and broke the finance golden file.",
+        "Pinned tabulate==0.9.0 with a comment explaining the golden file diff.",
+    ),
+    "2026-11-20": (
+        "Revert the occupancy cache, the serve process showed bay C7 occupied for twenty minutes after release.",
+        "Reverted; report and serve read SQLite directly again.",
+    ),
+}
+
+
+def test_wrong_quote_dates_are_corrected_across_sessions(settings, make_client):
+    """MSA sometimes dates a quote with the save day. Three sessions on three dates, saved later; the answer misdates
+    two quotes. The local index fixes both and marks them, leaves the right one alone and ignores unknown text."""
+    reply = "\n".join(
+        [
+            f'[2026-11-24] User: "{SESSIONS["2026-09-03"][0]}"',  # wrong: the save day
+            f'- [2026-11-20] Assistant: "{SESSIONS["2026-10-15"][1]}"',  # wrong: another session's day
+            f'[2026-11-20] User: "{SESSIONS["2026-11-20"][0]}"',  # right
+            '[2026-11-24] User: "something this machine never saved, so it cannot be checked at all"',
+        ]
+    )
+    tr = FakeTransport([(200, answer(reply))])
+    m = mem(settings, tr, make_client)
+    for day, (u, a) in SESSIONS.items():
+        m.add_records(
+            f"s-{day}", [Record("u", "user", u, day), Record("a", "assistant", a, day)], flush=False
+        )
+    res = m.ask("port, tabulate pin and the cache revert")
+    lines = res.text.splitlines()
+    assert res.corrected_dates == 2
+    assert lines[0].startswith("[2026-09-03] User:") and "MSA said 2026-11-24" in lines[0]
+    assert lines[1].startswith("- [2026-10-15] Assistant:") and "MSA said 2026-11-20" in lines[1]
+    assert lines[2] == f'[2026-11-20] User: "{SESSIONS["2026-11-20"][0]}"'
+    assert lines[3].startswith("[2026-11-24]") and "corrected" not in lines[3]
+    assert "2 quote dates corrected" in res.render()
+
+
+def test_shortened_quote_is_still_dated(settings, make_client):
+    long = SESSIONS["2026-09-03"][0] + " " + "Filler sentence about forklifts and pallets. " * 30
+    quoted = SESSIONS["2026-09-03"][0][:60] + " [...] " + "Filler sentence about forklifts and pallets."
+    tr = FakeTransport([(200, answer(f'[2026-11-24] User: "{quoted}"'))])
+    m = mem(settings, tr, make_client)
+    m.add_records(
+        "s",
+        [Record("u", "user", long, "2026-09-03"), Record("a", "assistant", "ok", "2026-09-03")],
+        flush=False,
+    )
+    assert m.ask("port").text.startswith("[2026-09-03] User:")

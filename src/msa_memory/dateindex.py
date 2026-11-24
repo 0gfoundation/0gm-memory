@@ -17,7 +17,10 @@ from collections import Counter
 from pathlib import Path
 
 N = 6  # words per shingle
-SAMPLE = 4  # keep shingles whose hash is 0 mod SAMPLE, so about a quarter of them
+SAMPLE = 4  # in long messages, keep shingles whose hash is 0 mod SAMPLE, so about a quarter of them
+SAMPLE_ABOVE_WORDS = (
+    300  # shorter messages keep every shingle: quoted decisions are often one or two sentences
+)
 MIN_HITS = 2
 
 _WORD = re.compile(r"[a-z0-9_]+")
@@ -27,8 +30,11 @@ QUOTE_LINE = re.compile(
 )
 
 
-def _hashes(text: str, *, sample: bool = True) -> list[int]:
+def _hashes(text: str, *, sample: bool | None = None) -> list[int]:
+    """Shingle hashes. `sample=None` samples only long texts (how messages are indexed); lookups pass False."""
     words = _WORD.findall(text.lower())
+    if sample is None:
+        sample = len(words) > SAMPLE_ABOVE_WORDS
     out = []
     for i in range(len(words) - N + 1):
         h = int.from_bytes(
@@ -68,7 +74,7 @@ class DateIndex:
         """The date most of the quote's indexed shingles point to, and how many shingles agreed."""
         hs = []
         for part in re.split(r"\[\.\.\.\]|\.\.\.|…", quote):
-            hs.extend(_hashes(part))
+            hs.extend(_hashes(part, sample=False))  # matches sampled and unsampled entries alike
         if not hs or not self.path.exists():
             return None, 0
         votes: Counter[str] = Counter()
