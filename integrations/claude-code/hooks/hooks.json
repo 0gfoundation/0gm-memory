@@ -1,11 +1,28 @@
 {
-  "description": "Save the session transcript to 0GM-MSA memory when a session ends or compacts. The hook starts a detached save and returns at once.",
+  "description": "Save the session transcript to 0GM-MSA memory when a session ends or compacts. Uses a persistent install (uv tool install / pipx install 0gm-msa-memory) when there is one, else uvx. The hook records the transcript path, starts a detached save and returns at once.",
   "hooks": {
     "SessionEnd": [
-      { "hooks": [{ "type": "command", "command": "uvx 0gm-msa-memory hook", "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v 0gm-msa-memory >/dev/null 2>&1 && exec 0gm-msa-memory hook; command -v uvx >/dev/null 2>&1 && exec uvx 0gm-msa-memory hook; echo '0gm-msa-memory: neither 0gm-msa-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-msa-memory (or pipx install 0gm-msa-memory)' >&2; exit 1",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "PreCompact": [
-      { "matcher": "auto|manual", "hooks": [{ "type": "command", "command": "uvx 0gm-msa-memory hook", "timeout": 30 }] }
+      {
+        "matcher": "auto|manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v 0gm-msa-memory >/dev/null 2>&1 && exec 0gm-msa-memory hook; command -v uvx >/dev/null 2>&1 && exec uvx 0gm-msa-memory hook; echo '0gm-msa-memory: neither 0gm-msa-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-msa-memory (or pipx install 0gm-msa-memory)' >&2; exit 1",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

@@ -6,14 +6,12 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import sys
-import time
 from pathlib import Path
 
 from msa_memory import __version__
 from msa_memory.client import RouterError
-from msa_memory.config import ConfigError, Settings, data_root, disabled_globally, load_project_rules
+from msa_memory.config import ConfigError, Settings, disabled_globally, load_project_rules
 from msa_memory.memory import Memory, MemoryError_
 from msa_memory.transcripts import claude_sessions, codex_sessions
 
@@ -80,59 +78,52 @@ def cmd_ask(a: argparse.Namespace) -> int:
 
 
 def cmd_status(a: argparse.Namespace) -> int:
+    from msa_memory.hook import log_path
+
     mem = _memory()
-    print(json.dumps(mem.status(), indent=2) if a.json else mem.status_text())
+    if a.json:
+        print(json.dumps({**mem.status(), "hook_log": str(log_path())}, indent=2))
+    else:
+        print(mem.status_text() + f"\nHook log: {log_path()}")
     return 0
 
 
 # ---------- hook ----------
 
 
-def _hook_log_dir() -> Path:
-    try:
-        d = Settings.from_env().wallet_dir
-    except ConfigError:
-        d = data_root()
-    d.mkdir(parents=True, exist_ok=True)
-    return d
-
-
 def cmd_hook(a: argparse.Namespace) -> int:
-    """Agent hook (Claude Code SessionEnd/PreCompact, Codex SessionEnd/PreCompact). Reads the hook JSON on stdin and
-    saves its transcript in a detached process, so the agent is never held up. Always exits 0."""
+    """Agent hook. Reads the hook JSON on stdin, logs it and starts a detached worker; always exits 0."""
+    from msa_memory.hook import run
+
+    return run(wait=a.wait)
+
+
+def cmd_hook_worker(_: argparse.Namespace) -> int:
+    """The detached half of `hook`: find the transcript, check opt-out, resolve the key and save. Its output goes to
+    the hook log."""
     try:
-        raw = sys.stdin.read()
-        data = json.loads(raw) if raw.strip() else {}
+        data = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         data = {}
+    if not isinstance(data, dict) or disabled_globally():
+        return 0
+    path = data.get("transcript_path") or ""
+    cwd = data.get("cwd") or os.getcwd()
+    if not path:  # Codex may send null; fall back to its newest rollout for this folder
+        found = codex_sessions(cwd)
+        path = str(found[-1]) if found else ""
+    if not path:
+        print("hook: no transcript to save")
+        return 0
+    rules = load_project_rules(cwd)
+    if rules.opted_out:
+        print(f"hook: skipped, {rules.root} opts out of memory")
+        return 0
     try:
-        if disabled_globally():
-            return 0
-        path = data.get("transcript_path") or ""
-        cwd = data.get("cwd") or os.getcwd()
-        if not path:  # Codex may send null; fall back to its newest rollout for this folder
-            found = codex_sessions(cwd)
-            path = str(found[-1]) if found else ""
-        if not path:
-            return 0
-        if load_project_rules(cwd).opted_out:
-            return 0
-        logd = _hook_log_dir()
-        cmd = [sys.executable, "-m", "msa_memory", "save", "--cwd", cwd, path]
-        with open(logd / "hook.log", "a", encoding="utf-8") as log:
-            log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {data.get('hook_event_name', 'hook')} {path}\n")
-            log.flush()
-            kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "cwd": cwd}
-            if os.name == "nt":
-                kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
-            else:
-                kwargs["start_new_session"] = True
-            if a.wait:
-                subprocess.run(cmd, check=False, **kwargs)
-            else:
-                subprocess.Popen(cmd, **kwargs)
-    except Exception as e:  # noqa: BLE001 - a hook must never break the agent's session
-        print(f"0gm-msa-memory hook: {e}", file=sys.stderr)
+        print(_memory(cwd).save_transcript(path, rules=rules), flush=True)
+    except (ConfigError, ValueError, MemoryError_) as e:
+        print(f"hook: {path}: {e}", flush=True)
+        return 1
     return 0
 
 
@@ -206,6 +197,7 @@ def build_parser() -> argparse.ArgumentParser:
     hp.add_argument("event", nargs="?", help="ignored; the event name comes from the hook JSON")
     hp.add_argument("--wait", action="store_true", help="save in the foreground (for testing)")
     hp.set_defaults(fn=cmd_hook)
+    sub.add_parser("hook-worker", help=argparse.SUPPRESS).set_defaults(fn=cmd_hook_worker)
 
     fp = sub.add_parser("forget", help="delete local state and/or every memory in the wallet")
     fp.add_argument("--local", action="store_true", help="delete this machine's buffer, index and logs")

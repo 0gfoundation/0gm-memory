@@ -1,4 +1,4 @@
-from msa_memory.cli import main
+from msa_memory.entry import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

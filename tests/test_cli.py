@@ -50,8 +50,26 @@ def test_hook_opted_out_project(monkeypatch, tmp_path):
     monkeypatch.setattr(
         "sys.stdin", io.StringIO(json.dumps({"transcript_path": "/x.jsonl", "cwd": str(tmp_path)}))
     )
-    monkeypatch.setattr("subprocess.Popen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("spawned")))
-    assert main(["hook"]) == 0
+    spawned = []
+    monkeypatch.setattr("subprocess.Popen", lambda *a, **k: spawned.append(a))
+    assert main(["hook"]) == 0 and spawned == []
+
+
+def test_hook_fast_path_imports_no_network_code(tmp_path):
+    """The hook runs inside the agent's SessionEnd budget: no HTTP client, no transcript parser, no key lookup."""
+    code = (
+        "import io, sys, subprocess\n"
+        "sys.stdin = io.StringIO('{}')\n"
+        "subprocess.Popen = lambda *a, **k: (_ for _ in ()).throw(OSError('no spawn in test'))\n"
+        "from msa_memory.entry import main\n"
+        "main(['hook'])\n"
+        "bad = [m for m in ('msa_memory.client', 'msa_memory.memory', 'msa_memory.transcripts', 'urllib.request')"
+        " if m in sys.modules]\n"
+        "print(bad)\n"
+    )
+    env = dict(os.environ, MSA_MEMORY_HOME=str(tmp_path))
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
+    assert r.stdout.strip() == "[]", r.stdout + r.stderr
 
 
 def test_hook_never_fails_on_garbage(monkeypatch):
@@ -73,7 +91,7 @@ def test_hook_end_to_end_through_fake_router(fake_router, tmp_path):
     )
     assert r.returncode == 0, r.stderr
     homes = list((tmp_path / "home" / "wallets").iterdir())
-    log = (homes[0] / "hook.log").read_text()
+    log = (tmp_path / "home" / "hook.log").read_text()
     assert "SessionEnd" in log and "claude_session.jsonl (claude-code)" in log
     state = json.loads((homes[0] / "state.json").read_text())
     assert state["buffer"]
