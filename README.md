@@ -28,8 +28,22 @@ asked. This package is the plumbing that makes that useful to a coding agent:
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) and an API key from [pc.0g.ai](https://pc.0g.ai) for a wallet that will hold
-only this project's memory ([why](#why-one-wallet-per-project)).
+You need an API key from [pc.0g.ai](https://pc.0g.ai) for a wallet that will hold only this project's memory
+([why](#why-one-wallet-per-project)), Python 3.10 or later, and [uv](https://docs.astral.sh/uv/) (it provides `uvx`,
+which the configs below use to run the server). Install uv with `brew install uv`, or with the one-line installer for
+macOS, Linux or Windows from [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+Then install the command once, so the save hooks start in well under a second (agents give session-end hooks 1.5 to
+3 s, and a first `uvx` run can take longer):
+
+```sh
+uv tool install 0gm-msa-memory      # without uv: pipx install 0gm-msa-memory
+```
+
+Without uv, use `pipx install 0gm-msa-memory` and, in any config below, replace `"command": "uvx", "args":
+["0gm-msa-memory", "serve"]` with `"command": "0gm-msa-memory", "args": ["serve"]`. If neither is on `PATH`, the save
+hooks fail with a message saying what to install; the MCP server simply does not start, and the agent shows it as
+failed to connect.
 
 <details open>
 <summary><b>Claude Code</b> (plugin: MCP server and save hooks)</summary>
