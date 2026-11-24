@@ -108,11 +108,84 @@ def _date(ts) -> str:
     return ""
 
 
+# This package's own tools. Their calls and results are never saved: a memory lookup saved back into memory comes
+# back in later lookups as if it were original work (seen in a real Codex session, 24 Nov 2026).
+OWN_TOOLS = ("ask_memory", "memory_status", "save_session")
+_OWN_NAME = re.compile(r"(?:^|__|\bmsa_)(?:ask_memory|memory_status|save_session)$")
+# Codex calls MCP tools from a script tool: `await tools.mcp__0gm_msa_memory__ask_memory({...})`.
+# and looks them up first: `ALL_TOOLS.filter(x => x.name.includes("ask_memory"))`.
+_OWN_IN_INPUT = re.compile(
+    r"msa[\w-]*memory__(?:ask_memory|memory_status|save_session)\b|\bmsa_ask_memory\b"
+    r"|[\"'](?:ask_memory|memory_status|save_session)[\"']"
+)
+
+# What our tools return: ask_memory's footer, memory_status's first line, save_session's buffer line.
+_OWN_OUTPUT = re.compile(
+    r"\[msa: memory tool |\bWallet [0-9a-f]{12} \(key from |Buffered locally, NOT yet in wallet memory"
+)
+
+
+def is_own_tool(name: str | None, tool_input=None) -> bool:
+    """True for a call to ask_memory / memory_status / save_session from this package, under any agent's naming
+    (`mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory`, `mcp__0gm_msa_memory__ask_memory`, Hermes
+    `msa_ask_memory`), including a script tool whose input calls one."""
+    n = (name or "").strip()
+    if n and _OWN_NAME.search(n) and ("msa" in n.lower() or n in OWN_TOOLS):
+        return True
+    if tool_input is None:
+        return False
+    text = tool_input if isinstance(tool_input, str) else json.dumps(tool_input, ensure_ascii=False)
+    return bool(_OWN_IN_INPUT.search(text))
+
+
 class _Reader:
     def __init__(self, tool_result_chars: int, path_ignored: Callable[[str], bool] | None):
         self.limit = tool_result_chars
         self.path_ignored = path_ignored
         self.sensitive_calls: set[str] = set()
+        self.own_calls: set[str] = set()
+        # Turns: [records as (record, text_only, call_id), our tool calls, other tools' call ids].
+        # A turn starts at each real user message.
+        self.turns: list[list] = [[[], 0, set()]]
+
+    # ---------- turns ----------
+
+    def new_turn(self) -> None:
+        self.turns.append([[], 0, set()])
+
+    def add(self, rec: Record, *, text_only: bool, call_id: str = "") -> None:
+        self.turns[-1][0].append((rec, text_only, call_id))
+
+    def records(self) -> list[Record]:
+        """All records, minus the assistant text of recall-only turns: turns whose only tool calls were this
+        package's own. That text restates memory quotes, so saving it would echo old answers back later."""
+        out = []
+        for recs, own, other in self.turns:
+            recall_only = own and not other
+            out.extend(
+                r for r, text_only, _ in recs if not (recall_only and r.role == "assistant" and text_only)
+            )
+        return out
+
+    def own_call(self, call_id: str, name: str | None, tool_input) -> bool:
+        """Record a call to one of our tools (dropped, with its result). False for any other tool."""
+        if is_own_tool(name, tool_input):
+            self.own_calls.add(call_id)
+            self.turns[-1][1] += 1
+            return True
+        self.turns[-1][2].add(call_id)
+        return False
+
+    def _reclassify_own(self, call_id: str) -> None:
+        """A call that looked like another tool returned our tool's output (Codex polls a running script with a
+        separate `wait` call): drop the call too and count it as ours."""
+        self.own_calls.add(call_id)
+        for turn in reversed(self.turns):
+            if call_id in turn[2]:
+                turn[2].discard(call_id)
+                turn[1] += 1
+                turn[0][:] = [x for x in turn[0] if x[2] != call_id]
+                return
 
     def tool_call(self, call_id: str, name: str, tool_input) -> str:
         if touches_sensitive(tool_input, self.path_ignored):
@@ -126,22 +199,28 @@ class _Reader:
         return f"[tool call {name}: {_clip(shown, _TOOL_CALL_CHARS)}]"
 
     def tool_result(self, call_id: str, content) -> str:
-        if call_id in self.sensitive_calls:
-            return "[tool result omitted: sensitive file]"
+        if call_id in self.own_calls:
+            return ""
         if isinstance(content, list):
             content = " ".join(x.get("text", "") for x in content if isinstance(x, dict))
         elif not isinstance(content, str):
             content = json.dumps(content, ensure_ascii=False)
+        if _OWN_OUTPUT.search(content):
+            self._reclassify_own(call_id)
+            return ""
+        if call_id in self.sensitive_calls:
+            return "[tool result omitted: sensitive file]"
         return f"[tool result: {_clip(content, self.limit)}]"
 
 
 # ---------- Claude Code ----------
 
 
-def _claude_text(content, rd: _Reader) -> str:
+def _claude_text(content, rd: _Reader) -> tuple[str, bool]:
+    """The message text, and whether it is plain text (no tool call or result)."""
     if isinstance(content, str):
-        return content
-    parts = []
+        return content, True
+    parts, text_only = [], True
     for b in content or []:
         if not isinstance(b, dict):
             continue
@@ -149,11 +228,21 @@ def _claude_text(content, rd: _Reader) -> str:
         if t == "text":
             parts.append(b.get("text", ""))
         elif t == "tool_use":
-            parts.append(rd.tool_call(b.get("id", ""), b.get("name", "?"), b.get("input")))
+            text_only = False
+            if not rd.own_call(b.get("id", ""), b.get("name"), b.get("input")):
+                parts.append(rd.tool_call(b.get("id", ""), b.get("name", "?"), b.get("input")))
         elif t == "tool_result":
+            text_only = False
             parts.append(rd.tool_result(b.get("tool_use_id", ""), b.get("content")))
         # thinking, image and document blocks are left out
-    return "\n".join(p for p in parts if p)
+    return "\n".join(p for p in parts if p), text_only
+
+
+def _is_real_user_turn(content) -> bool:
+    """A user message the person typed, as opposed to one that only carries tool results."""
+    if isinstance(content, str):
+        return True
+    return any(isinstance(b, dict) and b.get("type") == "text" for b in content or [])
 
 
 def _read_claude(lines: list[dict], t: Transcript, rd: _Reader) -> None:
@@ -170,10 +259,21 @@ def _read_claude(lines: list[dict], t: Transcript, rd: _Reader) -> None:
         role = m.get("role")
         if role not in ("user", "assistant"):
             continue
-        text = _clean(_claude_text(m.get("content"), rd))
+        content = m.get("content")
+        raw, text_only = _claude_text(content, rd)
+        text = _clean(raw)
+        if (
+            role == "user"
+            and _is_real_user_turn(content)
+            and text
+            and not text.startswith(_SKIP_USER_PREFIXES)
+        ):
+            rd.new_turn()
         if not text or (role == "user" and text.startswith(_SKIP_USER_PREFIXES)):
             continue
-        t.records.append(Record(d.get("uuid") or f"line{i}", role, text, _date(d.get("timestamp"))))
+        rd.add(
+            Record(d.get("uuid") or f"line{i}", role, text, _date(d.get("timestamp"))), text_only=text_only
+        )
 
 
 # ---------- Codex ----------
@@ -214,11 +314,16 @@ def _read_codex(lines: list[dict], t: Transcript, rd: _Reader) -> None:
             text = _clean(_codex_text(p.get("content")))
             if not text or (role == "user" and text.startswith(_SKIP_USER_PREFIXES)):
                 continue
-            t.records.append(Record(rid, role, text, _date(ts)))
+            if role == "user":
+                rd.new_turn()
+            rd.add(Record(rid, role, text, _date(ts)), text_only=True)
         elif typ in ("function_call", "custom_tool_call", "local_shell_call"):
             args = p.get("arguments", p.get("input", p.get("action")))
-            line = rd.tool_call(p.get("call_id", rid), p.get("name") or typ, args)
-            t.records.append(Record(rid, "assistant", line, _date(ts)))
+            call_id = p.get("call_id", rid)
+            if rd.own_call(call_id, p.get("name"), args):
+                continue
+            line = rd.tool_call(call_id, p.get("name") or typ, args)
+            rd.add(Record(rid, "assistant", line, _date(ts)), text_only=False, call_id=call_id)
         elif typ in ("function_call_output", "custom_tool_call_output", "local_shell_call_output"):
             out = p.get("output")
             if isinstance(out, str):
@@ -230,7 +335,9 @@ def _read_codex(lines: list[dict], t: Transcript, rd: _Reader) -> None:
                     pass
             elif isinstance(out, dict):
                 out = out.get("content", out)
-            t.records.append(Record(rid, "user", rd.tool_result(p.get("call_id", ""), out), _date(ts)))
+            res = rd.tool_result(p.get("call_id", ""), out)
+            if res:
+                rd.add(Record(rid, "user", res, _date(ts)), text_only=False)
         # reasoning, web_search_call and other items are left out
 
 
@@ -243,9 +350,11 @@ def _read_plain(lines: list[dict], t: Transcript, rd: _Reader) -> None:
         if role not in ("user", "assistant"):
             continue
         content = d.get("content")
-        text = _clean(content if isinstance(content, str) else _claude_text(content, rd))
+        text = _clean(content if isinstance(content, str) else _claude_text(content, rd)[0])
         if text:
-            t.records.append(Record(str(d.get("id") or f"line{i}"), role, text, _date(d.get("timestamp"))))
+            rd.add(
+                Record(str(d.get("id") or f"line{i}"), role, text, _date(d.get("timestamp"))), text_only=True
+            )
 
 
 def detect_format(lines: list[dict]) -> str:
@@ -299,6 +408,7 @@ def read_transcript(
         _read_plain(lines, t, rd)
     else:
         raise ValueError(f"{p.name}: not a Claude Code, Codex or plain JSONL transcript")
+    t.records = rd.records()
     return t
 
 

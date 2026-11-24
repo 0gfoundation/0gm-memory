@@ -10,6 +10,7 @@ from msa_memory.transcripts import (
     claude_sessions,
     codex_sessions,
     detect_format,
+    is_own_tool,
     read_transcript,
     touches_sensitive,
 )
@@ -149,3 +150,132 @@ def test_session_discovery(tmp_path, monkeypatch):
     mine.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": str(proj.resolve())}}) + "\n")
     other.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": "/elsewhere"}}) + "\n")
     assert codex_sessions(proj) == [mine]
+
+
+# ---------- our own tools are never saved ----------
+
+
+def _jsonl(tmp_path, name, lines):
+    p = tmp_path / name
+    p.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    return p
+
+
+def _claude(i, role, content, ts="2026-11-24T10:00:00Z"):
+    return {
+        "type": role,
+        "uuid": f"u{i}",
+        "sessionId": "s",
+        "timestamp": ts,
+        "message": {"role": role, "content": content},
+    }
+
+
+ASK = "mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory"
+QUOTES = (
+    '[2026-11-20] User: "port 47831"\n\n[msa: memory tool read_memory, 3 memory documents read, 9s, $0.0100]'
+)
+
+
+def test_claude_recall_turn_keeps_only_the_question(tmp_path):
+    p = _jsonl(
+        tmp_path,
+        "c.jsonl",
+        [
+            _claude(1, "user", "Which port did we pick, and why?"),
+            _claude(
+                2, "assistant", [{"type": "tool_use", "id": "t1", "name": ASK, "input": {"query": "port"}}]
+            ),
+            _claude(3, "user", [{"type": "tool_result", "tool_use_id": "t1", "content": QUOTES}]),
+            _claude(4, "assistant", [{"type": "text", "text": "Memory says 47831 (wallet memory)."}]),
+            _claude(5, "user", "Now rename the env var."),
+            _claude(
+                6,
+                "assistant",
+                [{"type": "tool_use", "id": "t2", "name": "Edit", "input": {"file_path": "c.py"}}],
+            ),
+            _claude(7, "user", [{"type": "tool_result", "tool_use_id": "t2", "content": "ok"}]),
+            _claude(8, "assistant", [{"type": "text", "text": "Renamed."}]),
+        ],
+    )
+    texts = [r.text for r in read_transcript(p).records]
+    assert texts[0] == "Which port did we pick, and why?"
+    assert not any("47831" in t or "msa: memory tool" in t or ASK in t for t in texts)
+    assert "Renamed." in texts and any("tool call Edit" in t for t in texts)
+
+
+def test_claude_turn_with_other_tools_keeps_its_answer(tmp_path):
+    p = _jsonl(
+        tmp_path,
+        "c.jsonl",
+        [
+            _claude(1, "user", "Check memory, then fix the bug."),
+            _claude(
+                2, "assistant", [{"type": "tool_use", "id": "t1", "name": ASK, "input": {"query": "bug"}}]
+            ),
+            _claude(3, "user", [{"type": "tool_result", "tool_use_id": "t1", "content": QUOTES}]),
+            _claude(
+                4,
+                "assistant",
+                [{"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "pytest"}}],
+            ),
+            _claude(5, "user", [{"type": "tool_result", "tool_use_id": "t2", "content": "1 passed"}]),
+            _claude(6, "assistant", [{"type": "text", "text": "Fixed and tested."}]),
+        ],
+    )
+    texts = [r.text for r in read_transcript(p).records]
+    assert "Fixed and tested." in texts
+    assert not any("msa: memory tool" in t for t in texts)
+
+
+def _codex(kind, payload, ts="2026-11-24T10:00:00Z"):
+    return {"timestamp": ts, "type": kind, "payload": payload}
+
+
+def test_codex_script_call_and_wait_of_our_tool_are_dropped(tmp_path):
+    def msg(role, text):
+        kind = "input_text" if role == "user" else "output_text"
+        return _codex(
+            "response_item", {"type": "message", "role": role, "content": [{"type": kind, "text": text}]}
+        )
+
+    p = _jsonl(
+        tmp_path,
+        "rollout-x.jsonl",
+        [
+            _codex("session_meta", {"id": "s", "cwd": "/p"}),
+            msg("user", "Why UTC timestamps?"),
+            _codex(
+                "response_item",
+                {
+                    "type": "custom_tool_call",
+                    "call_id": "c1",
+                    "name": "exec",
+                    "input": 'text(await tools.mcp__0gm_msa_memory__ask_memory({query:"utc"}))',
+                },
+            ),
+            _codex(
+                "response_item", {"type": "custom_tool_call", "call_id": "c2", "name": "wait", "input": "{}"}
+            ),
+            _codex("response_item", {"type": "custom_tool_call_output", "call_id": "c2", "output": QUOTES}),
+            msg("assistant", "Because of the Hamburg DST switch (local buffer)."),
+        ],
+    )
+    texts = [r.text for r in read_transcript(p).records]
+    assert texts == ["Why UTC timestamps?"]
+
+
+@pytest.mark.parametrize(
+    ("name", "tool_input", "own"),
+    [
+        ("mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory", None, True),
+        ("mcp__0gm_msa_memory__memory_status", None, True),
+        ("msa_ask_memory", None, True),
+        ("ToolSearch", {"query": "select:mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory"}, True),
+        ("Bash", {"command": "grep -rn ask_memory src"}, False),
+        ("Read", {"file_path": "/repo/ask_memory.py"}, False),
+        ("my_ask_memory", None, False),
+    ],
+)
+def test_is_own_tool(name, tool_input, own):
+    assert is_own_tool(name, tool_input) is own
