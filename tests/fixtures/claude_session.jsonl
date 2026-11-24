@@ -1,0 +1,11 @@
+{"type": "summary", "summary": "Ingest port", "leafUuid": "x"}
+{"type": "user", "uuid": "u1", "parentUuid": null, "isSidechain": false, "sessionId": "s-1", "cwd": "/home/dev/brindlemoor", "timestamp": "2026-10-02T09:00:00.000Z", "message": {"role": "user", "content": "The ingest worker fails to bind on 8080.<system-reminder>internal note</system-reminder>"}}
+{"type": "assistant", "uuid": "a1", "sessionId": "s-1", "cwd": "/home/dev/brindlemoor", "timestamp": "2026-10-02T09:00:05.000Z", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "hmm"}, {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/home/dev/brindlemoor/ingest/config.toml"}}]}}
+{"type": "user", "uuid": "u2", "sessionId": "s-1", "timestamp": "2026-10-02T09:00:06.000Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "listen_port = 8080"}]}}
+{"type": "assistant", "uuid": "a2", "sessionId": "s-1", "timestamp": "2026-10-02T09:00:07.000Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": "/home/dev/brindlemoor/.env"}}]}}
+{"type": "user", "uuid": "u3", "sessionId": "s-1", "timestamp": "2026-10-02T09:00:08.000Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": "DATABASE_URL=postgres://app:FIXTURE-PASSWORD@db/app"}]}}
+{"type": "assistant", "uuid": "a3", "sessionId": "s-1", "timestamp": "2026-10-02T09:00:09.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "kestrel-proxy holds 8080, so I moved the ingest worker to port 7431."}]}}
+{"type": "assistant", "uuid": "side1", "isSidechain": true, "sessionId": "s-1", "timestamp": "2026-10-02T09:00:10.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "SIDECHAIN TEXT"}]}}
+{"type": "user", "uuid": "m1", "isMeta": true, "sessionId": "s-1", "timestamp": "2026-10-02T09:00:11.000Z", "message": {"role": "user", "content": "META TEXT"}}
+{"type": "user", "uuid": "c1", "sessionId": "s-1", "timestamp": "2026-10-02T09:00:12.000Z", "message": {"role": "user", "content": "<command-name>/clear</command-name>"}}
+{"type": "user", "uuid": "u4", "sessionId": "s-1", "timestamp": "2026-10-02T09:01:00.000Z", "message": {"role": "user", "content": "Thanks."}}

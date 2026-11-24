@@ -1,0 +1,3 @@
+{"role": "user", "content": "What did we name the cache?", "timestamp": "2026-10-16T12:00:00Z"}
+{"role": "assistant", "content": "tile_lru_cache", "timestamp": "2026-10-16T12:00:01Z"}
+{"role": "system", "content": "ignored"}

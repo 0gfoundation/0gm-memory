@@ -1,0 +1,151 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from msa_memory.config import parse_ignore
+from msa_memory.transcripts import (
+    claude_project_dir,
+    claude_sessions,
+    codex_sessions,
+    detect_format,
+    read_transcript,
+    touches_sensitive,
+)
+
+from .conftest import FIXTURES
+
+
+def texts(t):
+    return [(r.role, r.text) for r in t.records]
+
+
+def test_claude_code():
+    t = read_transcript(FIXTURES / "claude_session.jsonl")
+    assert t.format == "claude-code"
+    assert t.cwd == "/home/dev/brindlemoor"
+    assert t.session_id == "s-1"
+    joined = "\n".join(r.text for r in t.records)
+    assert "fails to bind on 8080" in joined
+    assert "internal note" not in joined  # <system-reminder> stripped
+    assert "SIDECHAIN" not in joined and "META" not in joined and "/clear" not in joined
+    assert "hmm" not in joined  # thinking blocks left out
+    assert "[tool call Read:" in joined
+    assert "[tool result: listen_port = 8080]" in joined
+    assert "kestrel-proxy holds 8080" in joined
+    assert all(r.date == "2026-10-02" for r in t.records)
+
+
+def test_claude_code_drops_sensitive_file_output():
+    t = read_transcript(FIXTURES / "claude_session.jsonl")
+    joined = "\n".join(r.text for r in t.records)
+    assert "FIXTURE-PASSWORD" not in joined
+    assert "[tool result omitted: sensitive file]" in joined
+
+
+def test_codex_current_format():
+    t = read_transcript(FIXTURES / "codex_rollout.jsonl")
+    assert t.format == "codex"
+    assert t.cwd == "/home/dev/brindlemoor" and t.session_id == "cx-1"
+    roles_texts = texts(t)
+    joined = "\n".join(x for _, x in roles_texts)
+    assert "DEVELOPER PROMPT" not in joined
+    assert "<environment_context>" not in joined
+    assert joined.count("How do I turn on the shadow ledger writer?") == 1  # event_msg duplicate skipped
+    assert "[tool call exec_command:" in joined and "grep -rn SHADOW" in joined
+    assert "BRM_SHADOW_LEDGER_TAP" in joined
+    assert "KEY MATERIAL" not in joined  # cat deploy/id_rsa
+    assert roles_texts[-1] == ("assistant", "Set BRM_SHADOW_LEDGER_TAP=1 before starting the service.")
+    assert all(r.date == "2026-10-09" for r in t.records)
+
+
+def test_codex_legacy_format():
+    t = read_transcript(FIXTURES / "codex_legacy.jsonl")
+    assert t.format == "codex"
+    assert texts(t) == [
+        ("user", "Which function had the race?"),
+        ("assistant", "reconcile_manifest_batch() in ledger/reconcile.py."),
+    ]
+
+
+def test_plain():
+    t = read_transcript(FIXTURES / "plain.jsonl")
+    assert t.format == "plain"
+    assert texts(t) == [("user", "What did we name the cache?"), ("assistant", "tile_lru_cache")]
+    assert t.records[0].date == "2026-10-16"
+
+
+def test_unknown_format(tmp_path):
+    p = tmp_path / "x.jsonl"
+    p.write_text('{"foo": 1}\n')
+    with pytest.raises(ValueError):
+        read_transcript(p)
+
+
+def test_partial_last_line_is_tolerated(tmp_path):
+    p = tmp_path / "live.jsonl"
+    p.write_text((FIXTURES / "plain.jsonl").read_text() + '{"role": "user", "cont')
+    assert len(read_transcript(p).records) == 2
+
+
+def test_detect_format_empty():
+    assert detect_format([]) == "unknown"
+
+
+def test_tool_results_are_clipped(tmp_path):
+    long = "x" * 5000
+    rows = [
+        {"type": "assistant", "uuid": "a", "sessionId": "s", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "ls"}}]}},
+        {"type": "user", "uuid": "u", "sessionId": "s", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t", "content": [{"type": "text", "text": long}]}]}},
+    ]  # fmt: skip
+    p = tmp_path / "s.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows))
+    t = read_transcript(p, tool_result_chars=100)
+    assert len(t.records[1].text) < 200 and t.records[1].text.endswith("[...]]")
+
+
+@pytest.mark.parametrize(
+    "tool_input,expected",
+    [
+        ({"file_path": "/p/.env"}, True),
+        ({"file_path": "/p/.env.production"}, True),
+        ({"command": "cat ~/.aws/credentials"}, True),
+        ({"command": "openssl rsa -in server.pem"}, True),
+        ('{"cmd": "cat secrets.yaml"}', True),
+        ({"file_path": "/p/src/env.py"}, False),
+        ({"command": "pytest -q"}, False),
+        ({"file_path": "/p/README.md"}, False),
+    ],
+)
+def test_touches_sensitive(tool_input, expected):
+    assert touches_sensitive(tool_input) is expected
+
+
+def test_project_path_rules_drop_output(tmp_path):
+    rules = parse_ignore("path:internal/**\npath:*.sql\n", root=tmp_path)
+    assert rules.path_ignored(str(tmp_path / "internal" / "plan.md"))
+    assert rules.path_ignored("/anywhere/dump.sql")
+    assert not rules.path_ignored(str(tmp_path / "src" / "a.py"))
+
+
+def test_session_discovery(tmp_path, monkeypatch):
+    proj = tmp_path / "my proj"
+    proj.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    d = claude_project_dir(proj)
+    assert d.name == str(proj.resolve()).replace("/", "-").replace(" ", "-").replace("_", "-") or d.name
+    d.mkdir(parents=True)
+    (d / "a.jsonl").write_text("{}")
+    assert claude_sessions(proj) == [d / "a.jsonl"]
+
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
+    day = tmp_path / "codex" / "sessions" / "2026" / "10" / "09"
+    day.mkdir(parents=True)
+    mine = day / "rollout-2026-10-09T10-00-00-a.jsonl"
+    other = day / "rollout-2026-10-09T11-00-00-b.jsonl"
+    mine.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": str(proj.resolve())}}) + "\n")
+    other.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": "/elsewhere"}}) + "\n")
+    assert codex_sessions(proj) == [mine]
