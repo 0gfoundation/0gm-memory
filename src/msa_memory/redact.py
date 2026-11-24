@@ -59,6 +59,15 @@ _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     # 0x + 64 hex is how EVM private keys are usually written. Transaction hashes look the same and go too.
     ("hex-private-key", re.compile(r"\b0x[0-9a-fA-F]{64}\b")),
     ("bearer-token", re.compile(r"(?i)\b(bearer|token)\s+([A-Za-z0-9_\-.=+/]{16,})")),
+    # "the wifi password is hunter-2291": a secret said in a sentence. The value must mix letters and digits (or
+    # cases and symbols) so ordinary words ("the token is expired") are kept.
+    (
+        "secret-phrase",
+        re.compile(
+            r"(?i)\b(?P<word>password|passphrase|passcode|passwd|pwd|pin|api[ -]?key|secret|token)"
+            r"(?P<sep>\s+(?:is|was)\s*:?\s+)(?P<q>[`\"']?)(?P<value>[^\s`\"',;]{6,})"
+        ),
+    ),
     ("url-credentials", re.compile(r"\b([a-zA-Z][a-zA-Z0-9+.-]*://)([^\s:/@]+):([^\s@/]+)@")),
     # KEY=VALUE (shell, .env), KEY: VALUE (YAML), "key": "value" (JSON), key = "value" (TOML).
     (
@@ -167,6 +176,18 @@ class Redactor:
                 return m.group(0)
             self.counts[kind] += 1
             return f"{m.group(1)} [REDACTED:token]"
+        if kind == "secret-phrase":
+            v = m.group("value").rstrip(".!?)")
+            mixed = (any(c.isdigit() for c in v) and any(c.isalpha() for c in v)) or (
+                any(c.isupper() for c in v)
+                and any(c.islower() for c in v)
+                and any(not c.isalnum() for c in v)
+            )
+            if not mixed or _PLACEHOLDER.search(v):
+                return m.group(0)
+            self.counts[kind] += 1
+            tail = m.group("value")[len(v) :]
+            return f"{m.group('word')}{m.group('sep')}{m.group('q')}[REDACTED:secret]{tail}"
         if kind == "url-credentials":
             self.counts[kind] += 1
             return f"{m.group(1)}{m.group(2)}:[REDACTED:password]@"
