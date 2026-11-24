@@ -178,7 +178,10 @@ def test_unknown_database_layout_falls_back_to_the_command(tmp_path, monkeypatch
     proj = tmp_path / "p"
     proj.mkdir()
     bad = tmp_path / "v9.db"
-    sqlite3.connect(bad).execute("CREATE TABLE something_else (x)").connection.commit()
+    con = sqlite3.connect(bad)
+    con.execute("CREATE TABLE something_else (x)")
+    con.commit()
+    con.close()
     monkeypatch.setenv("OPENCODE_DB", str(bad))
     monkeypatch.setenv("MSA_MEMORY_KEY", "k")
     calls = []

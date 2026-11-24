@@ -12,6 +12,7 @@ Windows also `%LOCALAPPDATA%\\opencode\\opencode.db`.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -90,7 +91,7 @@ def list_sessions(cwd: str, *, since: str | None = None, session: str | None = N
     refs: list[SessionRef] | None = None
     if db is not None:
         try:
-            with _connect(db) as con:
+            with contextlib.closing(_connect(db)) as con:
                 rows = con.execute(
                     "SELECT id, directory, COALESCE(time_updated, time_created, 0) AS updated FROM session_v2 "
                     "WHERE parent_id IS NULL OR parent_id = ''"
@@ -179,7 +180,7 @@ def export(session_id: str, cwd: str | None) -> dict:
 
 
 def _load_from_db(db: Path, ref: SessionRef) -> dict:
-    with _connect(db) as con:
+    with contextlib.closing(_connect(db)) as con:
         s = con.execute(
             "SELECT id, directory, title, time_created FROM session_v2 WHERE id = ?", (ref.id,)
         ).fetchone()

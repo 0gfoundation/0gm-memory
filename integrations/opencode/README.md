@@ -44,7 +44,8 @@ Copy [`plugins/0gm-msa-memory.js`](plugins/0gm-msa-memory.js) to `.opencode/plug
 `~/.config/opencode/plugins/` for all projects), and install the command once:
 
 ```sh
-uv tool install 0gm-msa-memory     # or: pipx install 0gm-msa-memory
+uv tool install ./0gm-msa-memory   # from a clone, until the PyPI release; or: pipx install ./0gm-msa-memory
+uv tool install 0gm-msa-memory     # at release
 ```
 
 The plugin registers OpenCode's `experimental.idle` session hook, which runs when a session has finished its model

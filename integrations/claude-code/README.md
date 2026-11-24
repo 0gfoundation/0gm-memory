@@ -28,7 +28,8 @@ package (2.1 s measured from a local checkout, longer from the network), so that
 the command once and the hook uses it (about 0.1 s):
 
 ```sh
-uv tool install 0gm-msa-memory     # or: pipx install 0gm-msa-memory
+uv tool install ./0gm-msa-memory   # from a clone, until the PyPI release; or: pipx install ./0gm-msa-memory
+uv tool install 0gm-msa-memory     # at release
 uv tool upgrade 0gm-msa-memory     # later, to update
 ```
 
