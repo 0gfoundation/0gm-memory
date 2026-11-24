@@ -1,0 +1,298 @@
+"""Buffering, flushing and the guarantee that no planted secret reaches a request body or the disk."""
+
+from __future__ import annotations
+
+import json
+import random
+import string
+
+import pytest
+
+from msa_memory.client import RouterError
+from msa_memory.config import parse_ignore
+from msa_memory.memory import DATE_MARK, Memory, MemoryError_
+from msa_memory.transcripts import Record
+
+from .conftest import FIXTURES, FakeTransport, answer, compacted, not_compacted
+
+
+def rand(n, alphabet=string.ascii_letters + string.digits, seed=[0]):  # noqa: B006
+    seed[0] += 1
+    r = random.Random(seed[0])
+    return "".join(r.choice(alphabet) for _ in range(n))
+
+
+def records(n, date="2026-10-02", size=400, prefix="r"):
+    out = []
+    for i in range(n):
+        role = "user" if i % 2 == 0 else "assistant"
+        out.append(Record(f"{prefix}{i}", role, f"message {i} " + "lorem ipsum " * (size // 12), date))
+    return out
+
+
+def mem(settings, transport, make_client, **kw):
+    return Memory(settings, client=make_client(transport), **kw)
+
+
+# ---------- buffering ----------
+
+
+def test_small_session_is_only_buffered(settings, make_client):
+    tr = FakeTransport()
+    m = mem(settings, tr, make_client)
+    out = m.add_records("s1", records(4))
+    assert "NOT yet in wallet memory" in out
+    assert tr.requests == []
+    assert m.status()["buffered_messages"] == 4
+
+
+def test_resaving_adds_nothing(settings, make_client):
+    m = mem(settings, FakeTransport(), make_client)
+    m.add_records("s1", records(4))
+    out = m.add_records("s1", records(4))
+    assert "0 new records (4 already buffered or saved)" in out
+    assert m.status()["buffered_messages"] == 4
+
+
+def test_buffer_alternates_and_dates_every_segment(settings, make_client):
+    m = mem(settings, FakeTransport(), make_client)
+    m.add_records("s1", [Record("1", "user", "a", "2026-10-02"), Record("2", "assistant", "b", "2026-10-02")])
+    m.add_records("s2", [Record("1", "assistant", "c", "2026-10-09"), Record("2", "user", "d", "2026-10-09")])
+    buf = m.store.read()["buffer"]
+    assert [x["role"] for x in buf] == ["user", "assistant", "user"]
+    assert buf[0]["content"] == DATE_MARK.format("2026-10-02") + "a"
+    # Assistant turns carry the date too, and a joined segment from another day gets its own marker.
+    assert buf[1]["content"] == "[Session date: 2026-10-02] b\n\n[Session date: 2026-10-09] c"
+
+
+def test_flush_sends_window_and_drops_archived(settings, make_client):
+    tr = FakeTransport([(200, compacted(archived=9))])
+    m = mem(settings, tr, make_client)
+    out = m.add_records("s1", records(12, size=800))
+    assert "Saved 9 of" in out
+    body = tr.requests[0]
+    assert body["model"] == "0gm-msa-1.1-35b"
+    assert body["messages"][-1] == {"role": "user", "content": "Reply with: OK"}
+    assert body["messages"][-2]["role"] == "assistant"  # window ends on an assistant turn
+    assert body["messages"][0]["role"] == "user"
+    st = m.status()
+    assert st["memories_used"] == 1 and st["saved_messages"] == 9
+    assert st["buffered_messages"] == 12 - 9
+    assert st["spent_usd"] == pytest.approx(0.0011)
+
+
+def test_not_compacted_keeps_buffer_and_learns_ratio(settings, make_client):
+    tr = FakeTransport([(200, not_compacted(server_tokens=1000))])
+    m = mem(settings, tr, make_client)
+    out = m.add_records("s1", records(12, size=800))
+    assert "did NOT save" in out
+    st = m.status()
+    assert st["buffered_messages"] == 12 and st["memories_used"] == 0
+    assert st["flush_at_est_tokens"] > settings.flush_tokens
+
+
+def test_quota_429_is_not_retried_and_buffer_kept(settings, make_client):
+    quota = (
+        429,
+        {
+            "error": {
+                "code": "msa_access_error",
+                "message": "Automatic session quota reached; reset an unused session",
+            }
+        },
+    )
+    tr = FakeTransport([quota, quota, quota])
+    m = mem(settings, tr, make_client)
+    out = m.add_records("s1", records(12, size=800))
+    assert len(tr.requests) == 1
+    assert "quota of 64 memories" in out
+    assert m.status()["buffered_messages"] == 12
+
+
+def test_transient_429_is_retried(settings, make_client):
+    busy = (429, {"error": {"code": "msa_access_error", "message": "busy"}})
+    tr = FakeTransport([busy, (503, {}), (200, compacted(5))])
+    m = mem(settings, tr, make_client)
+    assert "Saved 5" in m.add_records("s1", records(12, size=800))
+    assert len(tr.requests) == 3
+
+
+def test_save_timeout_is_not_retried(settings, make_client):
+    tr = FakeTransport([TimeoutError("read timed out"), (200, compacted(5))])
+    m = mem(settings, tr, make_client)
+    out = m.add_records("s1", records(12, size=800))
+    assert len(tr.requests) == 1
+    assert "may still have saved it" in out
+
+
+def test_assistant_first_buffer_gets_a_lead_turn(settings, make_client):
+    tr = FakeTransport([(200, compacted(6))])
+    m = mem(settings, tr, make_client)
+    recs = records(13, size=800)[1:]  # starts with an assistant record
+    m.add_records("s1", recs)
+    assert tr.requests[0]["messages"][0]["content"] == "(continued from an earlier session)"
+    assert m.status()["saved_messages"] == 5
+
+
+# ---------- the leak test ----------
+
+
+def planted():
+    return {
+        "openai": "sk-" + "proj-" + rand(40),
+        "github": "gh" + "p_" + rand(36),
+        "aws": "AK" + "IA" + rand(16, string.ascii_uppercase + string.digits),
+        "jwt": "ey" + "J" + rand(20) + ".ey" + "J" + rand(30) + "." + rand(43),
+        "pem_line": rand(64),
+        "db_password": "pw" + rand(14, string.ascii_lowercase),
+        "url_password": rand(12),
+        "random": rand(44),
+        "evm": "0x" + rand(64, "0123456789abcdef"),
+        "env_file_value": "envfile" + rand(10, string.ascii_lowercase),
+        "custom": "Project Nightjar",
+    }
+
+
+def leaky_transcript(tmp_path, s):
+    pem = "-----BEGIN " + "RSA PRIVATE KEY-----\n" + s["pem_line"] + "\n-----END " + "RSA PRIVATE KEY-----"
+    rows = []
+
+    def add(kind, content, i):
+        rows.append({"type": kind, "uuid": f"{kind}{i}", "sessionId": "s", "cwd": str(tmp_path),
+                     "timestamp": "2026-10-02T09:00:00Z", "message": {"role": kind, "content": content}})  # fmt: skip
+
+    add("user", f"My key is {s['openai']} and gh token {s['github']}, use it. Also {s['custom']}.", 0)
+    add("assistant", [{"type": "text", "text": f"Noted. AWS id {s['aws']} and jwt {s['jwt']}."}], 0)
+    add("user", f"Here is the deploy key:\n{pem}\nDB_PASSWORD={s['db_password']}", 1)
+    add("assistant", [{"type": "tool_use", "id": "t1", "name": "Bash",
+                       "input": {"command": f"psql postgres://admin:{s['url_password']}@db/app"}}], 1)  # fmt: skip
+    add(
+        "user",
+        [{"type": "tool_result", "tool_use_id": "t1", "content": f"session {s['random']} wallet {s['evm']}"}],
+        2,
+    )
+    add(
+        "assistant",
+        [{"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": str(tmp_path / ".env")}}],
+        2,
+    )
+    add(
+        "user",
+        [
+            {
+                "type": "tool_result",
+                "tool_use_id": "t2",
+                "content": f"NOTHING_SENSITIVE_NAME={s['env_file_value']}",
+            }
+        ],
+        3,
+    )
+    for i in range(4, 40):  # enough filler to force a flush
+        add("assistant", [{"type": "text", "text": "Working on the router. " * 30}], i)
+        add("user", "Keep going, check the tile cache next. " * 20, i)
+    add("assistant", [{"type": "text", "text": "Done."}], 99)
+    p = tmp_path / "leaky.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows))
+    return p
+
+
+def test_no_planted_secret_reaches_the_request_or_disk(settings, make_client, tmp_path):
+    s = planted()
+    (tmp_path / ".msamemoryignore").write_text("Project Nightjar\n")
+    path = leaky_transcript(tmp_path, s)
+    sent: list[dict] = []
+    tr = FakeTransport([(200, compacted(archived=40)), (200, compacted(archived=40))])
+    client = make_client(tr)
+    client.on_send = sent.append
+    m = Memory(settings, client=client)
+    out = m.save_transcript(path)
+    assert "Saved" in out and tr.requests, out
+    m.ask(f"what did I say about {s['openai']}?")  # the query is redacted too
+
+    wire = tr.raw + json.dumps(sent)
+    disk = "".join(p.read_text(errors="replace") for p in settings.wallet_dir.rglob("*") if p.is_file())
+    for name, secret in s.items():
+        assert secret not in wire, f"{name} reached the request body"
+        assert secret not in disk, f"{name} was written to local state"
+    assert "[REDACTED:" in wire
+    assert "Working on the router." in wire  # ordinary text still goes
+    # The key itself only ever travels in the Authorization header.
+    assert settings.key not in wire
+    assert all(h["Authorization"] == "Bearer " + settings.key for h in tr.headers)
+
+
+def test_second_pass_catches_secrets_already_in_the_buffer(settings, make_client):
+    tr = FakeTransport([(200, compacted(5))])
+    m = mem(settings, tr, make_client)
+    leaked = "gh" + "p_" + rand(36)
+    with m.store.locked() as st:  # e.g. a buffer written by an older version without redaction
+        st["buffer"] = [
+            {"role": "user", "content": f"token {leaked} " + "x " * 2000, "date": ""},
+            {"role": "assistant", "content": "ok " * 2000, "date": ""},
+        ]
+    m.flush()
+    assert leaked not in tr.raw
+
+
+# ---------- opt-outs ----------
+
+
+def test_project_opt_out(settings, make_client, tmp_path):
+    (tmp_path / ".msamemoryignore").write_text("# no memory for this repo\n*\n")
+    tr = FakeTransport()
+    src = (FIXTURES / "claude_session.jsonl").read_text().replace("/home/dev/brindlemoor", str(tmp_path))
+    p = tmp_path / "s.jsonl"
+    p.write_text(src)
+    out = mem(settings, tr, make_client).save_transcript(p)
+    assert out.startswith("Skipped: this project opts out")
+    assert tr.requests == []
+
+
+def test_global_disable(settings, make_client, monkeypatch):
+    monkeypatch.setenv("MSA_MEMORY_DISABLE", "1")
+    tr = FakeTransport()
+    m = mem(settings, tr, make_client)
+    assert m.save_transcript(FIXTURES / "plain.jsonl").startswith("Skipped")
+    with pytest.raises(MemoryError_):
+        m.ask("anything")
+    assert tr.requests == []
+
+
+def test_explicit_rules_are_used(settings, make_client):
+    rules = parse_ignore("tile_lru_cache\n")
+    m = mem(settings, FakeTransport(), make_client, rules=rules)
+    m.save_transcript(FIXTURES / "plain.jsonl", rules=rules)
+    assert "tile_lru_cache" not in json.dumps(m.store.read()["buffer"])
+
+
+# ---------- ask ----------
+
+
+def test_ask_formats_reply_and_local_hits(settings, make_client):
+    tr = FakeTransport([(200, answer('[2026-10-02] User: "port 7431"'))])
+    m = mem(settings, tr, make_client)
+    m.add_records(
+        "s",
+        [
+            Record("1", "user", "we chose the kestrel sidecar", "2026-11-20"),
+            Record("2", "assistant", "ok", "2026-11-20"),
+        ],
+    )
+    res = m.ask("what about the kestrel sidecar?")
+    text = res.render()
+    assert '[2026-10-02] User: "port 7431"' in text
+    assert "memory tool memory_search, 2 memory documents read" in text
+    assert "Also in the local buffer" in text and "kestrel sidecar" in text
+    assert tr.requests[0]["max_tokens"] == 6000
+
+
+def test_ask_empty_query(settings, make_client):
+    with pytest.raises(MemoryError_):
+        mem(settings, FakeTransport(), make_client).ask("   ")
+
+
+def test_ask_auth_error_is_clear(settings, make_client):
+    tr = FakeTransport([(401, {"error": {"message": "invalid api key"}})])
+    with pytest.raises(RouterError) as e:
+        mem(settings, tr, make_client).ask("q")
+    assert "refused" in str(e.value) and len(tr.requests) == 1
