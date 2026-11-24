@@ -1,0 +1,11 @@
+{
+  "name": "0gm-msa-memory",
+  "description": "Long-term project memory in a 0GM-MSA wallet: ask for dated, verbatim quotes of past sessions.",
+  "version": "0.1.0",
+  "author": { "name": "0G Foundation" },
+  "homepage": "https://github.com/0gfoundation/0gm-msa-memory",
+  "repository": "https://github.com/0gfoundation/0gm-msa-memory",
+  "license": "MIT",
+  "keywords": ["memory", "mcp", "0g", "msa"],
+  "mcpServers": "./mcp.json"
+}

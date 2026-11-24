@@ -1,0 +1,12 @@
+{
+  "name": "0gm-msa-memory",
+  "owner": { "name": "0G Foundation" },
+  "metadata": { "description": "Long-term memory for coding agents in a 0GM-MSA wallet." },
+  "plugins": [
+    {
+      "name": "0gm-msa-memory",
+      "source": "./integrations/cursor",
+      "description": "Ask a 0GM-MSA wallet for dated, verbatim quotes of past sessions."
+    }
+  ]
+}
