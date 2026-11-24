@@ -201,6 +201,9 @@ class Memory:
             [{"role": "user", "content": ASK_PROMPT.format(query=clean_query)}],
             max_tokens=6000,
             timeout=self.s.ask_timeout,
+            # A lookup that timed out once would most likely time out again: retrying turned a 300 s limit into up
+            # to 25 minutes inside an agent's tool call. Rate limits and gateway errors are still retried.
+            retry_on_timeout=False,
         )
         text, corrected = self.index.correct(reply.text or "(empty reply from MSA)")
         hits = self._local_hits(clean_query)

@@ -454,7 +454,9 @@ def test_ask_and_status_are_not_blocked_by_a_running_save(settings, make_client)
 
 
 def test_record_appended_to_the_message_in_flight_is_kept(settings, make_client):
-    slow = SlowTransport(10)  # 10 records just pass the 2,000-token window, and the server archives all of them
+    slow = SlowTransport(
+        10
+    )  # 10 records just pass the 2,000-token window, and the server archives all of them
     saver = mem(settings, slow, make_client)
     t, out = _flush_in_thread(saver, n=10)
     assert slow.started.wait(10)
@@ -466,3 +468,10 @@ def test_record_appended_to_the_message_in_flight_is_kept(settings, make_client)
     buf = other.store.read()["buffer"]
     assert "Saved 10 of 10" in out["r"]
     assert [m["content"] for m in buf] == ["LATE ASSISTANT TEXT"]
+
+
+def test_ask_timeout_is_not_retried(settings, make_client):
+    tr = FakeTransport([TimeoutError("read timed out"), (200, answer("late"))])
+    with pytest.raises(RouterError) as e:
+        mem(settings, tr, make_client).ask("q")
+    assert "timed out" in str(e.value) and len(tr.requests) == 1

@@ -279,3 +279,13 @@ def test_codex_script_call_and_wait_of_our_tool_are_dropped(tmp_path):
 )
 def test_is_own_tool(name, tool_input, own):
     assert is_own_tool(name, tool_input) is own
+
+
+def test_non_utf8_bytes_do_not_break_parsing(tmp_path):
+    p = tmp_path / "bad.jsonl"
+    good = json.dumps({"role": "user", "content": "caf\u00e9 order"}).encode()
+    p.write_bytes(
+        good + b"\n" + b'{"role": "assistant", "content": "ok \xff\xfe broken"}\n' + b"\xff\xff not json\n"
+    )
+    t = read_transcript(p)
+    assert [r.role for r in t.records] == ["user", "assistant"] and "café" in t.records[0].text

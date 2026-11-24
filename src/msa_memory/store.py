@@ -127,7 +127,12 @@ class Store:
             st["seen"].pop(order.pop(0), None)
         st["flushes"] = st["flushes"][-MAX_FLUSH_RECORDS:]
         tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(st, ensure_ascii=False, indent=1))
+            f.flush()
+            os.fsync(
+                f.fileno()
+            )  # so a crash or power cut leaves the old state or the new one, never an empty file
         if os.name != "nt":
             with contextlib.suppress(OSError):
                 os.chmod(tmp, 0o600)

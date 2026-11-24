@@ -430,7 +430,7 @@ def claude_sessions(cwd: str | os.PathLike[str]) -> list[Path]:
 def codex_sessions(cwd: str | os.PathLike[str]) -> list[Path]:
     """Codex rollouts whose recorded working directory is `cwd` (or inside it), oldest first."""
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-    want = str(Path(cwd).expanduser().resolve())
+    want = os.path.normcase(str(Path(cwd).expanduser().resolve()))  # case-insensitive on Windows
     found = []
     for f in (home / "sessions").rglob("rollout-*.jsonl"):
         try:
@@ -440,6 +440,7 @@ def codex_sessions(cwd: str | os.PathLike[str]) -> list[Path]:
                     p = d.get("payload", d) if isinstance(d.get("payload"), dict) else d
                     c = p.get("cwd")
                     if c:
+                        c = os.path.normcase(c)
                         if c == want or c.startswith(want.rstrip(os.sep) + os.sep):
                             found.append(f)
                         break
