@@ -1,0 +1,11 @@
+{
+  "description": "Save the session transcript to 0GM-MSA memory when a session ends or compacts. The hook starts a detached save and returns at once.",
+  "hooks": {
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "uvx 0gm-msa-memory hook", "timeout": 10 }] }
+    ],
+    "PreCompact": [
+      { "matcher": "auto|manual", "hooks": [{ "type": "command", "command": "uvx 0gm-msa-memory hook", "timeout": 30 }] }
+    ]
+  }
+}
