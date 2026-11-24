@@ -94,7 +94,11 @@ class MsaMemoryProvider(MemoryProvider):
 
     def unavailable_reason(self) -> str:
         if importlib.util.find_spec("msa_memory") is None:
-            return "The 0gm-msa-memory package is not installed; reinstall the plugin to install its dependencies."
+            return (
+                "The 0gm-msa-memory Python package is not importable from Hermes's environment. It is this plugin's "
+                "declared dependency (python_dependencies in plugin.yaml, from PyPI); see the plugin README for how "
+                "to install it."
+            )
         return f"Set {KEY_ENV} (hermes memory setup) to an API key from https://pc.0g.ai."
 
     def initialize(self, session_id: str, **kwargs) -> None:

@@ -120,3 +120,14 @@ def test_recall_only_turn_saves_the_question_not_the_answer(provider_mod, tmp_pa
     p.sync_turn("move it to 05:00", "Moved to 05:00.", messages=history2)
     p.on_session_end([])
     assert "Moved to 05:00." in json.dumps(p._memory.store.read()["buffer"])
+
+
+def test_unavailable_reason_when_package_missing(provider_mod, monkeypatch):
+    real = provider_mod.importlib.util.find_spec
+    monkeypatch.setattr(
+        provider_mod.importlib.util, "find_spec", lambda name: None if name == "msa_memory" else real(name)
+    )
+    p = provider_mod.MsaMemoryProvider()
+    reason = p.unavailable_reason()
+    assert not p.is_available()
+    assert "not importable" in reason and "python_dependencies" in reason and "reinstall" not in reason
