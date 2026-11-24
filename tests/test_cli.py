@@ -111,3 +111,24 @@ def test_forget_wallet_needs_confirmation(monkeypatch, capsys):
     )
     assert main(["forget", "--wallet"]) == 1
     assert "--yes" in capsys.readouterr().out
+
+
+def test_save_exit_codes(monkeypatch, capsys, tmp_path):
+    """0 when buffered, 1 for a bad file, 3 when the save to the wallet fails (buffer kept), fast without network."""
+    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv("MSA_MEMORY_BASE_URL", "https://127.0.0.1:9/v1")  # nothing listens on port 9
+    big = tmp_path / "big.jsonl"
+    with open(big, "w") as f:
+        for i in range(160):
+            role = "user" if i % 2 == 0 else "assistant"
+            f.write(json.dumps({"role": role, "content": f"turn {i} " + "bay audit words " * 120}) + "\n")
+    assert main(["save", str(tmp_path / "missing.jsonl")]) == 1
+    import time
+
+    t0 = time.monotonic()
+    assert main(["save", str(big)]) == 3
+    assert time.monotonic() - t0 < 10  # connection refused is not retried with backoff
+    assert "Flush FAILED" in capsys.readouterr().out
+    assert main(["status", "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    assert st["buffered_messages"] == 160 and st["failed_flushes"] == 1

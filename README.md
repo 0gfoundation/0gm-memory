@@ -152,7 +152,10 @@ next save. Until then `ask_memory` also searches the local buffer and lists matc
 | `memory_status()` | What is buffered, what is saved, memories used of 64, last save, spend | Free, no network call |
 
 The command line does the same: `0gm-msa-memory ask "..."`, `save FILE...` (or `save --claude`, `save --codex` to
-backfill this folder's sessions), `status`, `hook` (for agent hooks) and `forget`.
+backfill this folder's sessions), `status`, `hook` (for agent hooks) and `forget`. Exit codes: 0 ok, 1 bad input (for
+example a missing transcript), 2 configuration (no key), 3 the router call failed (for `save`: the buffer is kept and
+sent again next time). With no network the call fails at once; rate limits and server errors are retried with
+backoff.
 
 ## Configuration
 

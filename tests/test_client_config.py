@@ -49,6 +49,24 @@ def test_network_error_retried(make_client):
     assert make_client(tr).chat("m", [], max_tokens=10, timeout=5).text == "ok"
 
 
+@pytest.mark.parametrize(
+    "err",
+    [
+        urllib.error.URLError(__import__("socket").gaierror(8, "nodename nor servname provided")),
+        urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")),
+        ConnectionRefusedError(61, "Connection refused"),
+    ],
+)
+def test_no_network_fails_at_once(make_client, err):
+    tr = FakeTransport([err, (200, answer("ok"))])
+    slept = []
+    c = make_client(tr)
+    c.sleep = slept.append
+    with pytest.raises(RouterError) as e:
+        c.chat("m", [], max_tokens=10, timeout=5)
+    assert "network error" in str(e.value) and len(tr.requests) == 1 and slept == []
+
+
 def test_error_message_never_contains_key(make_client):
     tr = FakeTransport([(401, {"error": {"message": "invalid"}})])
     with pytest.raises(RouterError) as e:

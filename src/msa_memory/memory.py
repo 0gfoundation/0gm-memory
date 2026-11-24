@@ -178,6 +178,7 @@ class Memory:
         )
         self.store = Store(settings.wallet_dir)
         self.index = DateIndex(settings.wallet_dir / "dates.sqlite")
+        self.flush_failed = False  # set when a save to the wallet fails; the CLI exits non-zero
 
     # ---------- redaction ----------
 
@@ -386,6 +387,7 @@ class Memory:
                 retry_on_timeout=False,
             )
         except RouterError as e:
+            self.flush_failed = True
             st["flushes"].append({"ts": time.time(), "ok": False, "error": str(e)[:300], "sent": len(window)})
             self.store.log({"event": "flush_failed", "error": str(e)[:300], "status": e.status})
             hint = ""

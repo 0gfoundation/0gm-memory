@@ -62,6 +62,7 @@ def cmd_save(a: argparse.Namespace) -> int:
         print("Skipped: MSA_MEMORY_DISABLE=1.")
         return 0
     mem = _memory(cwd)
+    bad = 0
     for p in paths:
         try:
             print(
@@ -69,7 +70,11 @@ def cmd_save(a: argparse.Namespace) -> int:
             )
         except (ValueError, MemoryError_) as e:
             print(f"{p}: {e}", file=sys.stderr)
-    return 0
+            bad += 1
+    if mem.flush_failed:
+        print("0gm-msa-memory: saving to wallet memory failed; the buffer was kept.", file=sys.stderr)
+        return 3
+    return 1 if bad else 0
 
 
 def cmd_ask(a: argparse.Namespace) -> int:
