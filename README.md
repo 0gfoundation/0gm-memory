@@ -255,7 +255,8 @@ saves, and your questions when you ask. Nothing is sent while sessions are only 
 $0.018. A busy week with 1M tokens of sessions (about 14 saves) and 30 questions comes to roughly $4.50 for saving
 plus $0.10 to $0.50 for asking, so about $5. A lighter week of 300K tokens and 10 questions is about $1.40. On 18 Nov
 the same kind of save cost $0.001, billed on the ~14K tokens the server kept active. Pricing for memory writes may
-change before launch, and this section will be updated. `memory_status` shows what this machine has spent.
+change before launch, and this section will be updated. `memory_status` shows what has been spent from its state folder (the CLI, MCP server and hooks share one; Hermes
+keeps its own, so each reports its own spend).
 
 **Is this RAG?** No index is built: the model reads its own memory. It is not better than embedding search on the
 benchmark above; it is a different trade: nothing to host, and answers come back as dated quotes.

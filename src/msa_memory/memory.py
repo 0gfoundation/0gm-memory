@@ -467,6 +467,7 @@ class Memory:
             "spent_usd": round(st.get("spent_usd", 0.0), 6),
             "last_flush": last,
             "disabled": disabled_globally(),
+            "scope": "this state folder only; other state folders on the same wallet count their own",
         }
 
     def status_text(self) -> str:
@@ -477,7 +478,10 @@ class Memory:
             f"(sent at ~{s['flush_at_est_tokens']:,}).",
             f"Saved: {s['saved_messages']} messages in {s['memories_used']} of {s['memory_quota']} memories; "
             f"{s['failed_flushes']} flushes failed.",
-            f"Transcripts seen: {s['sources_seen']}. Spent from this machine: ${s['spent_usd']:.4f}.",
+            f"Transcripts seen: {s['sources_seen']}. Spent from this state folder: ${s['spent_usd']:.4f}.",
+            "These numbers cover this state folder only. Another agent on the same wallet with its own folder (Hermes "
+            "keeps one under $HERMES_HOME; MSA_MEMORY_HOME also changes it) counts its own saves and spend, and the "
+            f"wallet's {s['memory_quota']}-memory quota is shared by all of them.",
         ]
         if s["last_flush"]:
             lf = s["last_flush"]

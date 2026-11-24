@@ -340,3 +340,9 @@ def test_ask_auth_error_is_clear(settings, make_client):
     with pytest.raises(RouterError) as e:
         mem(settings, tr, make_client).ask("q")
     assert "refused" in str(e.value) and len(tr.requests) == 1
+
+
+def test_status_says_it_covers_one_state_folder(settings, make_client):
+    m = mem(settings, FakeTransport(), make_client)
+    assert "this state folder only" in m.status_text()
+    assert m.status()["scope"].startswith("this state folder only")

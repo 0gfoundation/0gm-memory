@@ -17,7 +17,9 @@ Use a wallet that holds only this profile's memory: everything in a wallet can t
   redacted for secrets and added to a local buffer in `$HERMES_HOME/0gm-msa-memory/`. When the buffer passes about
   70K tokens it is sent to the 0G router as one multi-turn call, which the server archives into memory. Only the
   primary agent saves: subagents, cron runs and flush contexts do not.
-- **Recall.** Tools `msa_ask_memory(query)` and `msa_memory_status()`. There is no automatic prefetch: a lookup takes
+- **Recall.** Tools `msa_ask_memory(query)` and `msa_memory_status()`. Hermes keeps its own buffer and spend
+  under `$HERMES_HOME/0gm-msa-memory/`, separate from the CLI and other agents on the same wallet, so
+  `msa_memory_status` reports Hermes's share only, and a lookup lists matches from Hermes's buffer only. There is no automatic prefetch: a lookup takes
   seconds on a small wallet and up to about 100 s on one of millions of tokens, too slow for every turn.
 - **Opting out.** A `.msamemoryignore` containing `*` in the session's working directory (or a parent) stops saving;
   other lines add redaction rules. `MSA_MEMORY_DISABLE=1` turns everything off.
