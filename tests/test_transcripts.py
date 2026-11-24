@@ -275,6 +275,12 @@ def test_codex_script_call_and_wait_of_our_tool_are_dropped(tmp_path):
         ("Bash", {"command": "grep -rn ask_memory src"}, False),
         ("Read", {"file_path": "/repo/ask_memory.py"}, False),
         ("my_ask_memory", None, False),
+        ("0gm-msa-memory_ask_memory", None, True),  # OpenCode's <server>_<tool>
+        (
+            "execute",
+            {"code": 'return await tools["0gm-msa-memory"].ask_memory({query: "x"})'},
+            True,
+        ),  # Code Mode
     ],
 )
 def test_is_own_tool(name, tool_input, own):
@@ -332,3 +338,29 @@ def test_codex_tool_discovery_listing_our_schemas_counts_as_ours(tmp_path):
         ],
     )
     assert [r.text for r in read_transcript(p).records] == ["Why was WAL rejected?"]
+
+
+# ---------- OpenCode ----------
+
+
+def test_opencode_export():
+    t = read_transcript(FIXTURES / "opencode_session.json")
+    assert (t.format, t.cwd, t.session_id) == ("opencode", "/work/pallet-ledger", "ses_fixture0001abcd")
+    texts = [r.text for r in t.records]
+    assert texts[0].startswith("Move the dev server to port 47831")
+    assert any("[tool call read:" in x for x in texts) and any("PORT = 8080" in x for x in texts)
+    assert "Done: the default port is now 47831." in texts
+    assert not any("thinking about config" in x for x in texts)  # reasoning is left out
+    assert {r.date for r in t.records} == {"2026-11-23"}  # from millisecond timestamps, UTC
+
+
+def test_opencode_sensitive_file_output_is_dropped():
+    texts = [r.text for r in read_transcript(FIXTURES / "opencode_session.json").records]
+    assert "[tool result omitted: sensitive file]" in texts
+    assert not any("SCANNER_PASSWORD" in x for x in texts)
+
+
+def test_opencode_recall_turn_keeps_only_the_question():
+    texts = [r.text for r in read_transcript(FIXTURES / "opencode_session.json").records]
+    assert texts[-1] == "Which port did we pick last week?"
+    assert not any("msa: memory tool" in x or "ask_memory" in x or "wallet memory" in x for x in texts)

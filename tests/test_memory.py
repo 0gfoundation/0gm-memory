@@ -483,3 +483,16 @@ def test_log_timestamps_are_always_iso(settings, make_client):
     events = [json.loads(line) for line in m.store.log_path.read_text().splitlines()]
     assert {e["event"] for e in events} >= {"save", "flush"}
     assert all(isinstance(e["ts"], str) and e["ts"][:2] == "20" for e in events)
+
+
+def test_opencode_export_is_redacted_before_buffering(settings, make_client, tmp_path):
+    key = "sk-" + "proj-" + rand(40)
+    doc = json.loads((FIXTURES / "opencode_session.json").read_text())
+    doc["messages"][0]["text"] = f"use the vendor key {key} for the scanner bridge"
+    p = tmp_path / "ses.json"
+    p.write_text(json.dumps(doc))
+    tr = FakeTransport()
+    m = mem(settings, tr, make_client)
+    out = m.save_transcript(p)
+    assert "(opencode)" in out and "openai-key" in out
+    assert key not in json.dumps(m.store.read()["buffer"]) and key not in tr.raw

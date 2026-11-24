@@ -132,3 +132,40 @@ def test_save_exit_codes(monkeypatch, capsys, tmp_path):
     assert main(["status", "--json"]) == 0
     st = json.loads(capsys.readouterr().out)
     assert st["buffered_messages"] == 160 and st["failed_flushes"] == 1
+
+
+def test_hook_worker_exports_and_saves_an_opencode_session(monkeypatch, capsys, tmp_path):
+    """The OpenCode plugin sends a session id; the worker exports it, saves it and deletes the export."""
+    import subprocess as sp
+
+    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv(
+        "MSA_MEMORY_OPENCODE_BIN", "/bin/echo"
+    )  # never actually run: subprocess.run is replaced
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        return sp.CompletedProcess(cmd, 0, (FIXTURES / "opencode_session.json").read_bytes(), b"")
+
+    monkeypatch.setattr("msa_memory.cli.subprocess.run", fake_run)
+    payload = {
+        "hook_event_name": "OpenCodeSessionIdle",
+        "opencode_session_id": "ses_fixture0001abcd",
+        "cwd": str(tmp_path),
+    }
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
+    assert main(["hook-worker"]) == 0
+    assert calls[0][1:] == ["session", "export", "ses_fixture0001abcd", "--standalone"]
+    assert "(opencode)" in capsys.readouterr().out
+    assert not list((tmp_path / "home" / "opencode").glob("*.json"))  # the unredacted export is not kept
+    main(["status", "--json"])
+    assert json.loads(capsys.readouterr().out)["buffered_messages"] > 0
+
+
+def test_hook_worker_rejects_a_bad_opencode_session_id(monkeypatch, capsys, tmp_path):
+    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    payload = {"opencode_session_id": "ses_x; rm -rf ~", "cwd": str(tmp_path)}
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
+    assert main(["hook-worker"]) == 1
+    assert "not an OpenCode session id" in capsys.readouterr().out

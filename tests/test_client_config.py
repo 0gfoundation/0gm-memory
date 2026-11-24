@@ -197,7 +197,8 @@ def test_codex_snippet_passes_every_setting_the_package_reads():
     read = set()
     for f in (root / "src" / "msa_memory").glob("*.py"):
         read |= set(re.findall(r"[\"']((?:MSA_[A-Z_]+)|ZG_API_KEY)[\"']", f.read_text()))
-    read -= {"MSA_MEMORY_PLUGIN_KEY", "MSA_CLEAR_MEMORY"}  # set by the Claude Code plugin / not a variable
+    # set by the Claude Code plugin / not a variable / read only by the hook worker for OpenCode
+    read -= {"MSA_MEMORY_PLUGIN_KEY", "MSA_CLEAR_MEMORY", "MSA_MEMORY_OPENCODE_BIN"}
     assert read <= passed, sorted(read - passed)
 
 

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "0gm-msa-memory": {
+        "type": "local",
+        "command": ["uvx", "0gm-msa-memory", "serve"],
+        "environment": { "MSA_MEMORY_KEY": "{env:MSA_MEMORY_KEY}" },
+        "timeout": { "execution": 300000 }
+      }
+    }
+  }
+}

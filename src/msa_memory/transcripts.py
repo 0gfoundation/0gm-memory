@@ -3,6 +3,8 @@
 Formats, detected per file:
 - ``claude-code``: Claude Code session JSONL (``~/.claude/projects/<project>/<session>.jsonl``).
 - ``codex``: Codex CLI rollout JSONL (``~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl``), current and pre-2025 shapes.
+- ``opencode``: an OpenCode session export (``opencode session export <id>``), one JSON document with ``info`` and
+  ``messages``.
 - ``plain``: JSONL lines of ``{"role": "user"|"assistant", "content": "...", "timestamp": "..."}``.
 
 Tool calls become one line, tool results are cut short, and the result of any tool call that touched a sensitive
@@ -17,6 +19,7 @@ import os
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Tool output that touched one of these is never kept, whatever the redactor would make of it.
@@ -111,11 +114,12 @@ def _date(ts) -> str:
 # This package's own tools. Their calls and results are never saved: a memory lookup saved back into memory comes
 # back in later lookups as if it were original work (seen in a real Codex session, 24 Nov 2026).
 OWN_TOOLS = ("ask_memory", "memory_status", "save_session")
-_OWN_NAME = re.compile(r"(?:^|__|\bmsa_)(?:ask_memory|memory_status|save_session)$")
+_OWN_NAME = re.compile(r"(?:^|_)(?:ask_memory|memory_status|save_session)$")
 # Codex calls MCP tools from a script tool: `await tools.mcp__0gm_msa_memory__ask_memory({...})`.
 # and looks them up first: `ALL_TOOLS.filter(x => x.name.includes("ask_memory"))`.
+# OpenCode's Code Mode: `await tools["0gm-msa-memory"].ask_memory({...})`.
 _OWN_IN_INPUT = re.compile(
-    r"msa[\w-]*memory__(?:ask_memory|memory_status|save_session)\b|\bmsa_ask_memory\b"
+    r"msa[\w-]*memory(?:__|\\?[\"']\]\.|\.)(?:ask_memory|memory_status|save_session)\b|\bmsa_ask_memory\b"
     r"|[\"'](?:ask_memory|memory_status|save_session)[\"']"
 )
 
@@ -343,6 +347,59 @@ def _read_codex(lines: list[dict], t: Transcript, rd: _Reader) -> None:
         # reasoning, web_search_call and other items are left out
 
 
+# ---------- OpenCode ----------
+
+
+def _ms_date(ms) -> str:
+    if isinstance(ms, (int, float)) and ms > 0:
+        return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+    return ""
+
+
+def _read_opencode(doc: dict, t: Transcript, rd: _Reader) -> None:
+    info = doc.get("info") or {}
+    t.session_id = str(info.get("id") or "")
+    t.cwd = str((info.get("location") or {}).get("directory") or "")
+    for m in doc.get("messages") or []:
+        if not isinstance(m, dict):
+            continue
+        mid, kind = str(m.get("id") or ""), m.get("type")
+        date = _ms_date((m.get("time") or {}).get("created"))
+        if kind == "user":
+            text = _clean(str(m.get("text") or ""))
+            if text:
+                rd.new_turn()
+                rd.add(Record(mid, "user", text, date), text_only=True)
+        elif kind == "assistant":
+            parts: list[str] = []
+            for i, c in enumerate(m.get("content") or []):
+                if not isinstance(c, dict):
+                    continue
+                if c.get("type") == "text" and c.get("text"):
+                    parts.append(c["text"])
+                elif c.get("type") == "tool":
+                    state = c.get("state") or {}
+                    call_id, name, args = str(c.get("id") or f"{mid}:{i}"), c.get("name"), state.get("input")
+                    if rd.own_call(call_id, name, args):
+                        continue
+                    parts.append(rd.tool_call(call_id, name or "?", args))
+                    rd.add(
+                        Record(f"{mid}:{i}:c", "assistant", "\n".join(parts), date),
+                        text_only=False,
+                        call_id=call_id,
+                    )
+                    parts = []
+                    out = state.get("content") if "content" in state else state.get("output")
+                    res = rd.tool_result(call_id, out if out is not None else "")
+                    if res:
+                        rd.add(Record(f"{mid}:{i}:r", "user", res, date), text_only=False, call_id=call_id)
+                # reasoning, files and other parts are left out
+            text = _clean("\n".join(parts))
+            if text:
+                rd.add(Record(f"{mid}:t", "assistant", text, date), text_only=True)
+        # idle, synthetic and other message types are not conversation
+
+
 # ---------- plain ----------
 
 
@@ -375,6 +432,24 @@ def detect_format(lines: list[dict]) -> str:
     return "unknown"
 
 
+def _load_json_document(path: Path) -> dict | None:
+    """An OpenCode session export: one JSON object with `info` and `messages`. None for anything else."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            head = f.read(1)
+            while head and head.isspace():
+                head = f.read(1)
+            if head != "{":
+                return None
+            f.seek(0)
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if isinstance(doc, dict) and isinstance(doc.get("messages"), list) and isinstance(doc.get("info"), dict):
+        return doc
+    return None
+
+
 def _load_jsonl(path: Path) -> list[dict]:
     out = []
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -398,11 +473,14 @@ def read_transcript(
     path_ignored: Callable[[str], bool] | None = None,
 ) -> Transcript:
     p = Path(path).expanduser()
-    lines = _load_jsonl(p)
-    fmt = detect_format(lines)
+    doc = _load_json_document(p)
+    lines = [] if doc is not None else _load_jsonl(p)
+    fmt = "opencode" if doc is not None else detect_format(lines)
     t = Transcript(path=str(p.resolve()), format=fmt)
     rd = _Reader(tool_result_chars, path_ignored)
-    if fmt == "claude-code":
+    if fmt == "opencode":
+        _read_opencode(doc, t, rd)
+    elif fmt == "claude-code":
         _read_claude(lines, t, rd)
     elif fmt == "codex":
         _read_codex(lines, t, rd)

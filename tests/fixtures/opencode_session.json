@@ -1,0 +1,155 @@
+{
+  "info": {
+    "id": "ses_fixture0001abcd",
+    "projectID": "p",
+    "title": "Port and recall",
+    "time": {
+      "created": 1795400000000,
+      "updated": 1795400090000
+    },
+    "location": {
+      "directory": "/work/pallet-ledger"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_u1",
+      "time": {
+        "created": 1795400000000
+      },
+      "text": "Move the dev server to port 47831; the scanner bridge owns 8080.",
+      "files": [],
+      "type": "user"
+    },
+    {
+      "id": "msg_a1",
+      "time": {
+        "created": 1795400001000
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "m",
+        "providerID": "p"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "thinking about config"
+        },
+        {
+          "type": "tool",
+          "id": "call_r1",
+          "name": "read",
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "/work/pallet-ledger/pallet_ledger/config.py"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "PORT = 8080"
+              }
+            ]
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_r2",
+          "name": "read",
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "/work/pallet-ledger/.env"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "SCANNER_PASSWORD=placeholder-not-a-secret"
+              }
+            ]
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_e1",
+          "name": "edit",
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "/work/pallet-ledger/pallet_ledger/config.py"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "edited"
+              }
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "text": "Done: the default port is now 47831."
+        }
+      ],
+      "finish": "stop"
+    },
+    {
+      "id": "msg_i1",
+      "time": {
+        "created": 1795400002000
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    },
+    {
+      "id": "msg_u2",
+      "time": {
+        "created": 1795400060000
+      },
+      "text": "Which port did we pick last week?",
+      "files": [],
+      "type": "user"
+    },
+    {
+      "id": "msg_a2",
+      "time": {
+        "created": 1795400061000
+      },
+      "type": "assistant",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_m1",
+          "name": "execute",
+          "state": {
+            "status": "completed",
+            "input": {
+              "code": "return await tools[\"0gm-msa-memory\"].ask_memory({query: \"dev server port\"});"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "[2026-11-16] User: \"port 47831\"\n\n[msa: memory tool read_memory, 2 memory documents read, 6s, $0.0040]"
+              }
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "text": "Memory says 47831 (wallet memory, 2026-11-16)."
+        }
+      ],
+      "finish": "stop"
+    },
+    {
+      "id": "msg_i2",
+      "time": {
+        "created": 1795400062000
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}

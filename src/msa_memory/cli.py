@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 from msa_memory import __version__
 from msa_memory.client import RouterError
-from msa_memory.config import ConfigError, Settings, disabled_globally, load_project_rules
+from msa_memory.config import ConfigError, Settings, data_root, disabled_globally, load_project_rules
 from msa_memory.memory import Memory, MemoryError_
 from msa_memory.transcripts import claude_sessions, codex_sessions
 
@@ -96,6 +99,36 @@ def cmd_status(a: argparse.Namespace) -> int:
 # ---------- hook ----------
 
 
+def opencode_export(session_id: str, cwd: str) -> Path:
+    """Export an OpenCode session to a file in the data folder with `opencode session export <id> --standalone`
+    (a private server reading OpenCode's database, so it works whether or not a background service runs).
+    MSA_MEMORY_OPENCODE_BIN names the binary if `opencode` is not on PATH."""
+    if not re.fullmatch(r"ses_[A-Za-z0-9]{6,64}", session_id):
+        raise ValueError(f"not an OpenCode session id: {session_id!r}")
+    exe = os.environ.get("MSA_MEMORY_OPENCODE_BIN") or shutil.which("opencode")
+    if not exe:
+        raise ValueError("the opencode command is not on PATH (set MSA_MEMORY_OPENCODE_BIN)")
+    out = subprocess.run(
+        [exe, "session", "export", session_id, "--standalone"],
+        cwd=cwd if os.path.isdir(cwd) else None,
+        capture_output=True,
+        timeout=120,
+        check=False,
+        stdin=subprocess.DEVNULL,
+    )
+    if out.returncode != 0:
+        raise ValueError(
+            f"opencode session export failed ({out.returncode}): {out.stderr.decode(errors='replace')[:300]}"
+        )
+    d = data_root() / "opencode"
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"{session_id}.json"  # a stable name: re-saving the same session adds only its new messages
+    path.write_bytes(out.stdout)
+    with contextlib.suppress(OSError):
+        os.chmod(path, 0o600)
+    return path
+
+
 def cmd_hook(a: argparse.Namespace) -> int:
     """Agent hook. Reads the hook JSON on stdin, logs it and starts a detached worker; always exits 0."""
     from msa_memory.hook import run
@@ -114,6 +147,26 @@ def cmd_hook_worker(_: argparse.Namespace) -> int:
         return 0
     path = data.get("transcript_path") or ""
     cwd = data.get("cwd") or os.getcwd()
+    oc_session = data.get("opencode_session_id") or ""
+    if (
+        not path and oc_session
+    ):  # OpenCode keeps sessions in a database: export this one, save it, delete the copy
+        rules = load_project_rules(cwd)
+        if rules.opted_out:
+            print(f"hook: skipped, {rules.root} opts out of memory")
+            return 0
+        exported = None
+        try:
+            exported = opencode_export(str(oc_session), cwd)
+            print(_memory(cwd).save_transcript(exported, rules=rules), flush=True)
+        except (ConfigError, ValueError, MemoryError_, OSError, subprocess.SubprocessError) as e:
+            print(f"hook: opencode session {oc_session}: {e}", flush=True)
+            return 1
+        finally:
+            if exported is not None:
+                with contextlib.suppress(OSError):
+                    exported.unlink()
+        return 0
     if not path:  # Codex may send null; fall back to its newest rollout for this folder
         found = codex_sessions(cwd)
         path = str(found[-1]) if found else ""

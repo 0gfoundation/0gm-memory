@@ -8,7 +8,7 @@ question, quoted word for word with their dates.
 [![PyPI](https://img.shields.io/pypi/v/0gm-msa-memory)](https://pypi.org/project/0gm-msa-memory/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Works with Claude Code, Codex, Cursor, Cline, Hermes Agent and any MCP client.
+Works with Claude Code, Codex, OpenCode, Cursor, Cline, Hermes Agent and any MCP client.
 
 <!-- mcp-name: io.github.0gfoundation/0gm-msa-memory -->
 
@@ -19,7 +19,8 @@ to write down or what a chunker cut out. [0GM-MSA](https://github.com/0gfoundati
 conversations in the model's own memory, in-model memory of up to 120M tokens per wallet, and reads from it when
 asked. This package is the plumbing that makes that useful to a coding agent:
 
-- **Saves sessions without you thinking about it.** Hooks for Claude Code and Codex, a provider for Hermes.
+- **Saves sessions without you thinking about it.** Hooks for Claude Code and Codex, a plugin for OpenCode, a
+  provider for Hermes.
 - **Returns evidence, not a summary.** `ask_memory` returns dated, verbatim quotes, so the agent reasons over what was
   actually said.
 - **Keeps secrets on your machine.** API keys, tokens, private keys and `.env` contents are stripped before anything is
@@ -74,6 +75,20 @@ silently, and `codex exec` never asks). How, and the full `env_vars` list: [inte
 </details>
 
 <details>
+<summary><b>OpenCode</b> (MCP server and a save plugin)</summary>
+
+Add the server to the project's `opencode.json`:
+
+```json
+{ "mcp": { "servers": { "0gm-msa-memory": { "type": "local", "command": ["uvx", "0gm-msa-memory", "serve"],
+  "environment": { "MSA_MEMORY_KEY": "{env:MSA_MEMORY_KEY}" }, "timeout": { "execution": 300000 } } } } }
+```
+
+and copy [`integrations/opencode/plugins/0gm-msa-memory.js`](integrations/opencode/plugins/0gm-msa-memory.js) to
+`.opencode/plugins/` to save sessions. Details: [integrations/opencode](integrations/opencode/README.md).
+</details>
+
+<details>
 <summary><b>Cursor</b></summary>
 
 [Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-msa-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbXNhLW1lbW9yeSIsInNlcnZlIl0sImVudiI6eyJNU0FfTUVNT1JZX0tFWSI6IiR7ZW52Ok1TQV9NRU1PUllfS0VZfSJ9fQ==),
@@ -112,6 +127,20 @@ See [integrations/hermes](integrations/hermes/README.md).
 
 Docker: [integrations/docker](integrations/docker/README.md).
 </details>
+
+### What each agent gets
+
+| Agent | Ask (`ask_memory`) | Auto-save | How sessions are saved | Tested |
+|---|---|---|---|---|
+| Claude Code | yes | yes | `SessionEnd` and `PreCompact` hooks | real sessions, 24 Nov 2026 |
+| Codex CLI | yes | yes, once the hooks are trusted | `SessionEnd` and `PreCompact` hooks on the rollout | real sessions, 24 Nov 2026 |
+| OpenCode | yes | yes | plugin on the `experimental.idle` hook, `opencode session export` | real sessions, 24 Nov 2026 |
+| Hermes Agent | yes (`msa_ask_memory`) | yes | memory provider, `sync_turn` | real sessions, 24 Nov 2026 |
+| Cursor | yes | **no, ask only** | its chat history is not in a format this package reads | manifests only (Cursor not run) |
+| Cline | yes | **no, ask only** | none | not tested |
+| Other MCP clients, Docker | yes | **no, ask only** | `0gm-msa-memory save FILE` by hand, if the client writes a supported transcript | not tested |
+
+Sessions saved from one agent can be asked about from any other on the same key.
 
 Check it: ask your agent to run `memory_status`, or from a shell:
 
@@ -171,6 +200,7 @@ backoff.
 | `MSA_MEMORY_MAX_RETRIES` | `4` | Retries on 429 and 5xx, with backoff |
 | `MSA_MEMORY_TOOL_RESULT_CHARS` | `1500` | How much of each tool result is kept |
 | `MSA_MEMORY_NO_ENTROPY_REDACTION` | | `1` keeps random-looking strings that match no known secret format |
+| `MSA_MEMORY_OPENCODE_BIN` | `opencode` | OpenCode binary the save worker uses to export a session |
 | `MSA_MEMORY_BASE_URL`, `MSA_MEMORY_MODEL` | `https://router-api.0g.ai/v1`, `0gm-msa-1.1-35b` | |
 
 Key order: `MSA_MEMORY_KEY`, then `MSA_KEY_SERVICE`, then a key entered in plugin settings, then `ZG_API_KEY`. The key
