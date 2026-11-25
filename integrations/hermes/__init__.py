@@ -1,4 +1,4 @@
-"""0GM-MSA memory provider for Hermes Agent.
+"""0GM-CMSA memory provider for Hermes Agent.
 
 Each completed turn is buffered locally (secrets redacted first). Once the buffer passes about 70K tokens it is sent to
 the 0G router as one plain multi-turn call, which the server archives into the wallet's in-model memory. Recall is a
@@ -29,7 +29,7 @@ KEY_ENV = "MSA_MEMORY_KEY"
 ASK_SCHEMA = {
     "name": "msa_ask_memory",
     "description": (
-        "Search long-term memory (a 0GM-MSA wallet holding past conversations) for messages relevant to a question. "
+        "Search long-term memory (0GM-CMSA memory holding past conversations) for messages relevant to a question. "
         "Returns VERBATIM quotes of past messages with their dates, or NO RELEVANT MESSAGES; it does not answer, so "
         "reason over the quotes yourself. Slow (seconds to over a minute) and costs about $0.003 to $0.03 per call: "
         "ask one specific, self-contained question."
@@ -44,7 +44,7 @@ ASK_SCHEMA = {
 }
 STATUS_SCHEMA = {
     "name": "msa_memory_status",
-    "description": "What is buffered locally and what has been saved to 0GM-MSA wallet memory. Free, no network call.",
+    "description": "What is buffered locally and what has been saved to 0GM-CMSA memory. Free, no network call.",
     "parameters": {"type": "object", "properties": {}},
 }
 

@@ -1,6 +1,6 @@
 # Installing 0gm-msa-memory (for AI agents such as Cline)
 
-0gm-msa-memory is an MCP server (stdio) that gives a coding agent long-term memory in a 0GM-MSA wallet.
+0gm-msa-memory is an MCP server (stdio) that gives a coding agent long-term memory in 0GM-2.0's in-model memory (0GM-CMSA).
 
 ## Requirements
 - `uv` (https://docs.astral.sh/uv/), which provides `uvx`. Python 3.10 or newer is fetched by uv if needed.

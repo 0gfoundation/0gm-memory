@@ -1,7 +1,7 @@
 # 0gm-msa-memory
 
-**Long-term memory for coding agents.** Your agent's past sessions are saved to a 0GM-MSA wallet, and when it needs
-history it gets the exact past messages back, quoted word for word with their dates.
+**Long-term memory for coding agents.** Your agent's past sessions are saved to 0GM-2.0's in-model memory
+(0GM-CMSA), and when it needs history it gets the exact past messages back, quoted word for word with their dates.
 
 [![CI](https://github.com/0gfoundation/0gm-msa-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/0gfoundation/0gm-msa-memory/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
@@ -27,7 +27,7 @@ sequenceDiagram
     autonumber
     participant A as Coding agent
     participant P as 0gm-msa-memory (your machine)
-    participant W as 0GM-MSA wallet
+    participant W as 0GM-CMSA memory
     A->>P: session ends (hook or plugin)
     P->>P: redact secrets, buffer locally
     P->>W: save once the buffer passes about 70K tokens
@@ -207,15 +207,15 @@ flowchart LR
     B --> C[Drop memory lookups,<br/>redact secrets]
     C --> D[(Local buffer)]
     D -->|over ~70K tokens| E[One multi-turn call<br/>to the 0G router]
-    E --> F[(0GM-MSA wallet)]
-    G[ask_memory] --> H[0gm-msa-1.1-35b<br/>quotes past messages]
+    E --> F[(0GM-CMSA memory)]
+    G[ask_memory] --> H[0GM-2.0<br/>quotes past messages]
     F -.-> H
     H --> I[Dates checked<br/>against local index]
     I --> J[Dated verbatim quotes,<br/>plus buffer matches]
 ```
 
-MSA writes memory when its server compacts a conversation, which it does by itself once a plain multi-turn call passes
-65,536 tokens. So the package buffers sessions locally and sends them as one call at about 70K estimated tokens, and
+0GM-2.0 writes memory when its server compacts a conversation, which it does by itself once a plain multi-turn call
+passes 65,536 tokens. So the package buffers sessions locally and sends them as one call at about 70K estimated tokens, and
 the server archives them into the wallet. Each message carries its session date, and every quote that comes back is
 checked against a local index of what was saved, so a wrong date is corrected and marked. Until a session is saved,
 `ask_memory` also searches the local buffer and lists those matches separately. Calls to the memory tools, and answers
@@ -259,7 +259,11 @@ backoff.
 | `MSA_MEMORY_NO_ENTROPY_REDACTION` | | `1` keeps random-looking strings that match no known secret format |
 | `OPENCODE_DB` | `$XDG_DATA_HOME/opencode/opencode.db` | OpenCode's database, read by `save --opencode` and the plugin |
 | `MSA_MEMORY_OPENCODE_BIN` | `opencode` | OpenCode command, used only if its database cannot be read |
-| `MSA_MEMORY_BASE_URL`, `MSA_MEMORY_MODEL` | `https://router-api.0g.ai/v1`, `0gm-msa-1.1-35b` | Router and model |
+| `MSA_MEMORY_BASE_URL` | `https://router-api.0g.ai/v1` | Router |
+| `MSA_MEMORY_MODEL` | `0gm-msa-1.1-35b` | Model id (see the note below) |
+
+Uses the 0GM-2.0 preview model id `0gm-msa-1.1-35b` until the 0GM-2.0 id is live on 0G Private Computer. Set
+`MSA_MEMORY_MODEL` to use another id; the default is one constant (`DEFAULT_MODEL` in `src/msa_memory/config.py`).
 
 The key is read in this order: `MSA_MEMORY_KEY`, `MSA_KEY_SERVICE`, a key entered in plugin settings, `ZG_API_KEY`. It
 is only sent in the `Authorization` header and never logged; local state is filed under a one-way hash of it.
@@ -275,14 +279,14 @@ results: [FINDINGS](https://github.com/0gfoundation/0gm-msa-demos/blob/main/docs
 ```mermaid
 xychart-beta
     title "BEAM-10M: correct answers out of 40 (one run)"
-    x-axis ["MSA alone", "This plug-in", "GPT-5.1 + RAG", "Mem0 + GPT-5", "Perfect context"]
+    x-axis ["0GM-2.0 (preview)", "This plug-in", "GPT-5.1 + RAG", "Mem0 + GPT-5", "Perfect context"]
     y-axis "Correct (of 40)" 0 --> 40
     bar [22, 22, 21, 19, 34]
 ```
 
 | Setup | Correct of 40 |
 |---|---|
-| MSA alone (a plain question to the wallet) | 22 |
+| 0GM-2.0 (preview), a plain question to the wallet | 22 |
 | This plug-in (quoting lookup, v2) | 22 |
 | GPT-5.1 with embedding retrieval (RAG) | 21 |
 | Mem0 with GPT-5 | 19 |

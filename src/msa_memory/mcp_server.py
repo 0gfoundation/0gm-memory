@@ -23,7 +23,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "ask_memory",
         "title": "Ask project memory",
         "description": (
-            "Search this project's long-term memory (a 0GM-MSA wallet holding past agent sessions). Returns VERBATIM "
+            "Search this project's long-term memory (0GM-CMSA memory holding past agent sessions). Returns VERBATIM "
             "quotes of the relevant past messages, each with its session date, or NO RELEVANT MESSAGES. It does not "
             "answer: reason over the quotes yourself. Slow (seconds on a small wallet, up to about 100 s on a large "
             "one) and costs about $0.003 to $0.03 per call, so ask one specific, self-contained question rather than "
@@ -112,7 +112,7 @@ class Server:
                 {
                     "protocolVersion": version,
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": SERVER_NAME, "title": "0GM-MSA memory", "version": __version__},
+                    "serverInfo": {"name": SERVER_NAME, "title": "0GM-CMSA memory", "version": __version__},
                     "instructions": (
                         "Long-term memory for this project. Call ask_memory when the user refers to past work, earlier "
                         "decisions or anything you do not have in context. It returns dated verbatim quotes, not answers."

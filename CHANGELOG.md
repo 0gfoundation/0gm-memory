@@ -20,6 +20,12 @@ Fixes from real-agent tests in Claude Code, Codex, OpenCode and Hermes (24 Nov 2
   BEAM-10M and real-session results with a chart, privacy, cost, limits and FAQ.
 
 ### Changed
+- Naming: the model is 0GM-2.0 and its memory 0GM-CMSA ("0GM-CMSA memory", or "0GM-2.0's in-model memory"),
+  across the README, docs, manifests, `server.json`, `plugin.yaml`, tool descriptions, CLI help and messages. The
+  `ask_memory` footer reads `[0GM-CMSA: memory tool ...]`; transcripts with the old footer or tool description are
+  still recognised and not saved back. The package, console script, module paths, environment variables and
+  registry ids are unchanged. The default model id stays `0gm-msa-1.1-35b` (the 0GM-2.0 preview id) until the
+  0GM-2.0 id is live; `MSA_MEMORY_MODEL` overrides it.
 - Hooks prefer a persistent install (`uv tool install` / `pipx install 0gm-msa-memory`) and fall back to `uvx`; if
   neither is on `PATH` they fail with a message saying what to install. The `uvx` fallback starts in the background,
   so a first build (1 to 2 s) no longer overruns Claude Code's 1.5 s SessionEnd budget (it used to, and that session

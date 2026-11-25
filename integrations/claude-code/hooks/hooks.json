@@ -1,5 +1,5 @@
 {
-  "description": "Save the session transcript to 0GM-MSA memory when a session ends or compacts. Uses a persistent install (uv tool install / pipx install 0gm-msa-memory) when there is one, else uvx. The hook records the transcript path, starts a detached save and returns at once.",
+  "description": "Save the session transcript to 0GM-CMSA memory when a session ends or compacts. Uses a persistent install (uv tool install / pipx install 0gm-msa-memory) when there is one, else uvx. The hook records the transcript path, starts a detached save and returns at once.",
   "hooks": {
     "SessionEnd": [
       {

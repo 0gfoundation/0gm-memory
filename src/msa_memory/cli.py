@@ -217,7 +217,7 @@ def cmd_forget(a: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="0gm-msa-memory",
-        description="Long-term memory for coding agents in a 0GM-MSA wallet. Run without a command to serve MCP.",
+        description="Long-term memory for coding agents in 0GM-2.0's in-model memory (0GM-CMSA). Run without a command to serve MCP.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd")

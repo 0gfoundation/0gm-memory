@@ -1,6 +1,6 @@
 """Saving to and asking a wallet's memory. Used by the CLI, the MCP server and the Hermes provider.
 
-How saving works: MSA writes memory when the server compacts a conversation, which it does by itself once a plain
+How saving works: 0GM-2.0 writes memory when the server compacts a conversation, which it does by itself once a plain
 multi-turn chat completions call passes 65,536 tokens (`msa.auto_compact.status: "compacted"`). A shorter call, or one
 long message, saves nothing. So transcripts are buffered locally and sent as one multi-turn call once the buffer passes
 about 70K estimated tokens.
@@ -159,7 +159,7 @@ class AskResult:
         if self.reply is not None:
             r = self.reply
             out.append(
-                f"\n[msa: memory tool {r.tool_called or 'not called'}, {r.read_documents} memory documents read, "
+                f"\n[0GM-CMSA: memory tool {r.tool_called or 'not called'}, {r.read_documents} memory documents read, "
                 f"{r.secs:.0f}s, ${r.usd:.4f}"
                 + (f", {self.corrected_dates} quote dates corrected" if self.corrected_dates else "")
                 + "]"
@@ -205,7 +205,7 @@ class Memory:
             # to 25 minutes inside an agent's tool call. Rate limits and gateway errors are still retried.
             retry_on_timeout=False,
         )
-        text, corrected = self.index.correct(reply.text or "(empty reply from MSA)")
+        text, corrected = self.index.correct(reply.text or "(empty reply from 0GM-2.0)")
         hits = self._local_hits(clean_query)
         self.store.log(
             {
@@ -343,7 +343,7 @@ class Memory:
     @staticmethod
     def _append(buf: list[dict[str, Any]], records: list[Record]) -> int:
         """Append records keeping the buffer strictly alternating. Every message segment starts with its session
-        date, for both roles, so MSA can date a quote from the text it quotes."""
+        date, for both roles, so 0GM-2.0 can date a quote from the text it quotes."""
         added = 0
         for r in records:
             seg = (DATE_MARK.format(r.date) if r.date else "") + r.text

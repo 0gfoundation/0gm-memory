@@ -1,8 +1,8 @@
 {
   "name": "0gm-msa-memory",
-  "displayName": "0GM-MSA Memory",
+  "displayName": "0GM-CMSA Memory",
   "version": "0.1.0",
-  "description": "Long-term project memory in a 0GM-MSA wallet. Saves finished sessions (secrets redacted first) and returns dated, verbatim quotes of past work on request.",
+  "description": "Long-term project memory, stored in 0GM-2.0's in-model memory (0GM-CMSA). Saves finished sessions (secrets redacted first) and returns dated, verbatim quotes of past work on request.",
   "author": { "name": "0G Foundation", "url": "https://github.com/0gfoundation" },
   "homepage": "https://github.com/0gfoundation/0gm-msa-memory",
   "repository": "https://github.com/0gfoundation/0gm-msa-memory",

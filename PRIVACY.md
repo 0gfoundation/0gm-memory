@@ -57,5 +57,5 @@ delete.
 - Stop saving: `MSA_MEMORY_DISABLE=1`, or `*` in the project's `.msamemoryignore`, or remove the hooks.
 - This machine: `0gm-msa-memory forget --local` (or delete the wallet's folder above).
 - The wallet on the server: `0gm-msa-memory forget --wallet`, which asks you to repeat the wallet id and then sends
-  MSA's clear command. This deletes **every** memory in the wallet, from every project and machine that uses it, and
+  0GM-2.0's clear command. This deletes **every** memory in the wallet, from every project and machine that uses it, and
   cannot be undone.

@@ -173,7 +173,7 @@ def test_date_index_corrects_wrong_dates(tmp_path):
     fixed, n = idx.correct(answer_text)
     lines = fixed.splitlines()
     assert n == 1
-    assert lines[0].startswith("[2026-10-02] Assistant:") and "MSA said 2026-11-18" in lines[0]
+    assert lines[0].startswith("[2026-10-02] Assistant:") and "0GM-2.0 said 2026-11-18" in lines[0]
     assert lines[1] == f'[2026-10-09] Assistant: "{other}"'
     assert lines[2].startswith("[2026-11-18]") and lines[3] == "plain line"
 

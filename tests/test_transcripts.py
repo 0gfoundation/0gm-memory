@@ -364,3 +364,20 @@ def test_opencode_recall_turn_keeps_only_the_question():
     texts = [r.text for r in read_transcript(FIXTURES / "opencode_session.json").records]
     assert texts[-1] == "Which port did we pick last week?"
     assert not any("msa: memory tool" in x or "ask_memory" in x or "wallet memory" in x for x in texts)
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "[msa: memory tool read_memory, 3 memory documents read, 9s, $0.0100]",  # before the 0GM-2.0 naming
+        "[0GM-CMSA: memory tool read_memory, 3 memory documents read, 9s, $0.0100]",
+        "Search this project's long-term memory (a 0GM-MSA wallet holding past agent sessions).",
+        "Search this project's long-term memory (0GM-CMSA memory holding past agent sessions).",
+    ],
+)
+def test_own_output_matches_old_and_new_naming(output):
+    from msa_memory.mcp_server import TOOLS
+    from msa_memory.transcripts import _OWN_OUTPUT
+
+    assert _OWN_OUTPUT.search(output)
+    assert _OWN_OUTPUT.search(TOOLS[0]["description"])

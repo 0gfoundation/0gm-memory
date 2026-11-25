@@ -13,6 +13,7 @@ from pathlib import Path
 
 APP = "0gm-msa-memory"
 DEFAULT_BASE_URL = "https://router-api.0g.ai/v1"
+# The 0GM-2.0 preview id, until the 0GM-2.0 id is live on 0G Private Computer. MSA_MEMORY_MODEL overrides it.
 DEFAULT_MODEL = "0gm-msa-1.1-35b"
 # The server archives a plain multi-turn call once it passes this many tokens (msa.auto_compact.threshold_tokens).
 SERVER_THRESHOLD = 65_536
