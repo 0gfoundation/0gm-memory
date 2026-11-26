@@ -371,7 +371,7 @@ SESSIONS = {
 
 
 def test_wrong_quote_dates_are_corrected_across_sessions(settings, make_client):
-    """MSA sometimes dates a quote with the save day. Three sessions on three dates, saved later; the answer misdates
+    """0GM-2.0 sometimes dates a quote with the save day. Three sessions on three dates, saved later; the answer misdates
     two quotes. The local index fixes both and marks them, leaves the right one alone and ignores unknown text."""
     reply = "\n".join(
         [
@@ -390,8 +390,8 @@ def test_wrong_quote_dates_are_corrected_across_sessions(settings, make_client):
     res = m.ask("port, tabulate pin and the cache revert")
     lines = res.text.splitlines()
     assert res.corrected_dates == 2
-    assert lines[0].startswith("[2026-09-03] User:") and "MSA said 2026-11-24" in lines[0]
-    assert lines[1].startswith("- [2026-10-15] Assistant:") and "MSA said 2026-11-20" in lines[1]
+    assert lines[0].startswith("[2026-09-03] User:") and "0GM-2.0 said 2026-11-24" in lines[0]
+    assert lines[1].startswith("- [2026-10-15] Assistant:") and "0GM-2.0 said 2026-11-20" in lines[1]
     assert lines[2] == f'[2026-11-20] User: "{SESSIONS["2026-11-20"][0]}"'
     assert lines[3].startswith("[2026-11-24]") and "corrected" not in lines[3]
     assert "2 quote dates corrected" in res.render()

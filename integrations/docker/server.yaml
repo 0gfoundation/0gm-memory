@@ -9,8 +9,8 @@ meta:
     - memory
     - agents
 about:
-  title: 0GM-MSA Memory
-  description: Long-term memory for coding agents in a 0GM-MSA wallet. Returns dated, verbatim quotes of past sessions.
+  title: 0GM-CMSA Memory
+  description: Long-term memory for coding agents in 0GM-2.0's in-model memory (0GM-CMSA). Returns dated, verbatim quotes of past sessions.
   icon: ""  # the logo URL, to be supplied
 source:
   project: https://github.com/0gfoundation/0gm-msa-memory

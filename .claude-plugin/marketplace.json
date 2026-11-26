@@ -1,12 +1,12 @@
 {
   "name": "0gm-msa-memory",
   "owner": { "name": "0G Foundation", "url": "https://github.com/0gfoundation" },
-  "description": "Long-term memory for coding agents in a 0GM-MSA wallet.",
+  "description": "Long-term memory for coding agents in 0GM-2.0's in-model memory (0GM-CMSA).",
   "plugins": [
     {
       "name": "0gm-msa-memory",
       "source": "./integrations/claude-code",
-      "description": "Saves finished sessions to a 0GM-MSA wallet and returns dated, verbatim quotes of past work on request.",
+      "description": "Saves finished sessions to 0GM-CMSA memory and returns dated, verbatim quotes of past work on request.",
       "category": "productivity",
       "tags": ["memory", "mcp"]
     }

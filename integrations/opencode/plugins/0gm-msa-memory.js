@@ -1,4 +1,4 @@
-// 0gm-msa-memory for OpenCode: saves each session to 0GM-MSA memory when it goes idle.
+// 0gm-msa-memory for OpenCode: saves each session to 0GM-CMSA memory when it goes idle.
 //
 // It uses the `experimental.idle` session hook, which OpenCode runs when a session finishes its model work and has
 // no pending input, just before it goes idle, and waits for. (The `session.idle` event comes too late for

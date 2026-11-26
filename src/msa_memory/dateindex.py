@@ -1,9 +1,9 @@
-"""A local index from saved text to its session date, used to check the dates MSA puts on quotes.
+"""A local index from saved text to its session date, used to check the dates 0GM-2.0 puts on quotes.
 
-MSA sometimes dates a quoted message with the day it was saved rather than the session it came from (FINDINGS,
+0GM-2.0 sometimes dates a quoted message with the day it was saved rather than the session it came from (FINDINGS,
 18 Nov). The plugin knows the true date of everything it saved, so it keeps one-way hashes of sampled 6-word
 shingles of each message with that date. When an answer quotes a line, the line's shingles are looked up, and if
-the dates agree on a different day than MSA gave, the date is corrected and marked. Only hashes are stored, never
+the dates agree on a different day than 0GM-2.0 gave, the date is corrected and marked. Only hashes are stored, never
 the text.
 """
 
@@ -101,7 +101,7 @@ class DateIndex:
                 if true_date and hits >= MIN_HITS and true_date != m.group("date"):
                     line = (
                         f"{m.group('pre')}{true_date}{m.group('mid')}{m.group('quote')}"
-                        f"  (date corrected by local index; MSA said {m.group('date')})"
+                        f"  (date corrected by local index; 0GM-2.0 said {m.group('date')})"
                     )
                     changed += 1
             fixed.append(line)

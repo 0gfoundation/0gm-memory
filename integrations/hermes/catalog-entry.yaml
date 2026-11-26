@@ -1,7 +1,7 @@
 # Draft for NousResearch/hermes-agent plugin-catalog/0gm-msa-memory.yaml. Not submitted.
 # Replace sha with the reviewed 40-character commit once the repository is public.
 name: 0gm-msa-memory
-title: 0GM-MSA Memory
+title: 0GM-CMSA Memory
 repo: https://github.com/0gfoundation/0gm-msa-memory
 sha: 0000000000000000000000000000000000000000
 subdir: integrations/hermes

@@ -1,6 +1,6 @@
-# 0GM-MSA memory for Hermes Agent
+# 0GM-CMSA memory for Hermes Agent
 
-A Hermes memory provider. Conversations are saved to a 0G wallet's in-model memory, and the agent gets a tool that
+A Hermes memory provider. Conversations are saved to 0GM-2.0's in-model memory (0GM-CMSA), and the agent gets a tool that
 returns dated, verbatim quotes of the past messages relevant to a question.
 
 ## Install

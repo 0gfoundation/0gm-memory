@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "0gm-msa-memory"
 dynamic = ["version"]
-description = "Long-term memory for coding agents, stored in a 0GM-MSA wallet. MCP server, CLI and agent hooks."
+description = "Long-term memory for coding agents, stored in 0GM-2.0's in-model memory (0GM-CMSA). MCP server, CLI and agent hooks."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

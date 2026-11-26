@@ -38,7 +38,7 @@ def test_initialize_echoes_supported_version():
     assert r["result"]["protocolVersion"] == "2025-06-18"
     assert r["result"]["serverInfo"] == {
         "name": "0gm-msa-memory",
-        "title": "0GM-MSA memory",
+        "title": "0GM-CMSA memory",
         "version": __version__,
     }
     assert "tools" in r["result"]["capabilities"]

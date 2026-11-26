@@ -1,6 +1,6 @@
 name: 0gm-msa-memory
 version: 0.1.0
-description: "0GM-MSA memory: saves conversations to a 0G wallet's in-model memory (secrets redacted first) and returns dated, verbatim quotes of past messages."
+description: "0GM-CMSA memory: saves conversations to 0GM-2.0's in-model memory (secrets redacted first) and returns dated, verbatim quotes of past messages."
 requires_hermes: ">=0.21.6"
 license: MIT
 homepage: https://github.com/0gfoundation/0gm-msa-memory

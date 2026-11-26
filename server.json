@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.0gfoundation/0gm-msa-memory",
-  "title": "0GM-MSA Memory",
-  "description": "Long-term memory for coding agents in a 0GM-MSA wallet, returned as dated verbatim quotes.",
+  "title": "0GM-CMSA Memory",
+  "description": "Coding-agent memory in 0GM-2.0's in-model memory (0GM-CMSA), as dated verbatim quotes.",
   "repository": {
     "url": "https://github.com/0gfoundation/0gm-msa-memory",
     "source": "github"
