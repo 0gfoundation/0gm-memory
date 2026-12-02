@@ -1,7 +1,7 @@
 """MCP server over stdio (newline-delimited JSON-RPC 2.0), standard library only.
 
 The protocol surface a tools-only server needs is small: initialize, ping, tools/list and tools/call. Writing it
-directly keeps `uvx 0gm-msa-memory` to a single small wheel with no dependencies. Tool calls run on worker threads,
+directly keeps `uvx 0gm-memory` to a single small wheel with no dependencies. Tool calls run on worker threads,
 so a slow ask_memory never blocks ping or a second call. Nothing but protocol messages is written to stdout.
 """
 
@@ -13,10 +13,10 @@ import threading
 from collections.abc import Callable
 from typing import Any, TextIO
 
-from msa_memory import __version__
+from zgm_memory import __version__
 
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-SERVER_NAME = "0gm-msa-memory"
+SERVER_NAME = "0gm-memory"
 
 TOOLS: list[dict[str, Any]] = [
     {

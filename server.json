@@ -1,32 +1,32 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.0gfoundation/0gm-msa-memory",
+  "name": "io.github.0gfoundation/0gm-memory",
   "title": "0GM-CMSA Memory",
   "description": "Coding-agent memory in 0GM-2.0's in-model memory (0GM-CMSA), as dated verbatim quotes.",
   "repository": {
-    "url": "https://github.com/0gfoundation/0gm-msa-memory",
+    "url": "https://github.com/0gfoundation/0gm-memory",
     "source": "github"
   },
-  "websiteUrl": "https://github.com/0gfoundation/0gm-msa-memory",
+  "websiteUrl": "https://github.com/0gfoundation/0gm-memory",
   "version": "0.1.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
-      "identifier": "0gm-msa-memory",
+      "identifier": "0gm-memory",
       "version": "0.1.0",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "serve" }],
       "environmentVariables": [
         {
-          "name": "MSA_MEMORY_KEY",
+          "name": "ZGM_MEMORY_KEY",
           "description": "API key from https://pc.0g.ai for a wallet used only by this project.",
           "isRequired": true,
           "isSecret": true
         },
         {
-          "name": "MSA_MEMORY_DISABLE",
+          "name": "ZGM_MEMORY_DISABLE",
           "description": "Set to 1 to turn memory off: nothing is read or sent.",
           "isRequired": false,
           "isSecret": false

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from msa_memory.config import parse_ignore
-from msa_memory.transcripts import (
+from zgm_memory.config import parse_ignore
+from zgm_memory.transcripts import (
     claude_project_dir,
     claude_sessions,
     codex_sessions,
@@ -171,7 +171,7 @@ def _claude(i, role, content, ts="2026-11-24T10:00:00Z"):
     }
 
 
-ASK = "mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory"
+ASK = "mcp__plugin_0gm-memory_0gm-memory__ask_memory"
 QUOTES = (
     '[2026-11-20] User: "port 47831"\n\n[msa: memory tool read_memory, 3 memory documents read, 9s, $0.0100]'
 )
@@ -251,7 +251,7 @@ def test_codex_script_call_and_wait_of_our_tool_are_dropped(tmp_path):
                     "type": "custom_tool_call",
                     "call_id": "c1",
                     "name": "exec",
-                    "input": 'text(await tools.mcp__0gm_msa_memory__ask_memory({query:"utc"}))',
+                    "input": 'text(await tools.mcp__0gm_memory__ask_memory({query:"utc"}))',
                 },
             ),
             _codex(
@@ -268,17 +268,17 @@ def test_codex_script_call_and_wait_of_our_tool_are_dropped(tmp_path):
 @pytest.mark.parametrize(
     ("name", "tool_input", "own"),
     [
-        ("mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory", None, True),
-        ("mcp__0gm_msa_memory__memory_status", None, True),
-        ("msa_ask_memory", None, True),
-        ("ToolSearch", {"query": "select:mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory"}, True),
+        ("mcp__plugin_0gm-memory_0gm-memory__ask_memory", None, True),
+        ("mcp__0gm_memory__memory_status", None, True),
+        ("zgm_ask_memory", None, True),
+        ("ToolSearch", {"query": "select:mcp__plugin_0gm-memory_0gm-memory__ask_memory"}, True),
         ("Bash", {"command": "grep -rn ask_memory src"}, False),
         ("Read", {"file_path": "/repo/ask_memory.py"}, False),
         ("my_ask_memory", None, False),
-        ("0gm-msa-memory_ask_memory", None, True),  # OpenCode's <server>_<tool>
+        ("0gm-memory_ask_memory", None, True),  # OpenCode's <server>_<tool>
         (
             "execute",
-            {"code": 'return await tools["0gm-msa-memory"].ask_memory({query: "x"})'},
+            {"code": 'return await tools["0gm-memory"].ask_memory({query: "x"})'},
             True,
         ),  # Code Mode
     ],
@@ -305,7 +305,7 @@ def test_codex_tool_discovery_listing_our_schemas_counts_as_ours(tmp_path):
         )
 
     listing = (
-        '[{"name":"mcp__0gm_msa_memory__ask_memory","description":"Search this project\'s long-term memory '
+        '[{"name":"mcp__0gm_memory__ask_memory","description":"Search this project\'s long-term memory '
         '(a 0GM-MSA wallet holding past agent sessions)."}]'
     )
     p = _jsonl(
@@ -320,7 +320,7 @@ def test_codex_tool_discovery_listing_our_schemas_counts_as_ours(tmp_path):
                     "type": "custom_tool_call",
                     "call_id": "d1",
                     "name": "exec",
-                    "input": 'text(ALL_TOOLS.filter(x=>x.name.includes("msa_memory")))',
+                    "input": 'text(ALL_TOOLS.filter(x=>x.name.includes("zgm_memory")))',
                 },
             ),  # fmt: skip
             _codex("response_item", {"type": "custom_tool_call_output", "call_id": "d1", "output": listing}),
@@ -330,7 +330,7 @@ def test_codex_tool_discovery_listing_our_schemas_counts_as_ours(tmp_path):
                     "type": "custom_tool_call",
                     "call_id": "d2",
                     "name": "exec",
-                    "input": 'text(await tools.mcp__0gm_msa_memory__ask_memory({query:"wal"}))',
+                    "input": 'text(await tools.mcp__0gm_memory__ask_memory({query:"wal"}))',
                 },
             ),  # fmt: skip
             _codex("response_item", {"type": "custom_tool_call_output", "call_id": "d2", "output": QUOTES}),
@@ -376,8 +376,8 @@ def test_opencode_recall_turn_keeps_only_the_question():
     ],
 )
 def test_own_output_matches_old_and_new_naming(output):
-    from msa_memory.mcp_server import TOOLS
-    from msa_memory.transcripts import _OWN_OUTPUT
+    from zgm_memory.mcp_server import TOOLS
+    from zgm_memory.transcripts import _OWN_OUTPUT
 
     assert _OWN_OUTPUT.search(output)
     assert _OWN_OUTPUT.search(TOOLS[0]["description"])

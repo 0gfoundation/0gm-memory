@@ -12,9 +12,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from msa_memory import __version__
+from zgm_memory import __version__
 
-USER_AGENT = f"0gm-msa-memory/{__version__}"
+USER_AGENT = f"0gm-memory/{__version__}"
 # 429 is retried unless it is the wallet's memory quota, which a retry cannot fix.
 RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524}
 QUOTA_MARKERS = ("session quota reached", "quota reached")

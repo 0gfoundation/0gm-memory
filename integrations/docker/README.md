@@ -1,8 +1,8 @@
 # Docker
 
 ```sh
-docker build -t 0gm-msa-memory .
-docker run -i --rm -e MSA_MEMORY_KEY -v msa-memory:/data 0gm-msa-memory
+docker build -t 0gm-memory .
+docker run -i --rm -e ZGM_MEMORY_KEY -v 0gm-memory:/data 0gm-memory
 ```
 
 As an MCP server entry:
@@ -10,10 +10,10 @@ As an MCP server entry:
 ```json
 {
   "mcpServers": {
-    "0gm-msa-memory": {
+    "0gm-memory": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "-e", "MSA_MEMORY_KEY", "-v", "msa-memory:/data", "0gm-msa-memory"],
-      "env": { "MSA_MEMORY_KEY": "<key>" }
+      "args": ["run", "-i", "--rm", "-e", "ZGM_MEMORY_KEY", "-v", "0gm-memory:/data", "0gm-memory"],
+      "env": { "ZGM_MEMORY_KEY": "<key>" }
     }
   }
 }

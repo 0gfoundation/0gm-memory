@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from msa_memory.client import Reply, RouterClient, RouterError
-from msa_memory.config import (
+from zgm_memory.client import Reply, RouterClient, RouterError
+from zgm_memory.config import (
     MEMORY_QUOTA,
     SERVER_THRESHOLD,
     ProjectRules,
@@ -24,10 +24,10 @@ from msa_memory.config import (
     disabled_globally,
     load_project_rules,
 )
-from msa_memory.dateindex import DateIndex
-from msa_memory.redact import Redactor
-from msa_memory.store import Store
-from msa_memory.transcripts import Record, opencode_transcript, read_transcript
+from zgm_memory.dateindex import DateIndex
+from zgm_memory.redact import Redactor
+from zgm_memory.store import Store
+from zgm_memory.transcripts import Record, opencode_transcript, read_transcript
 
 ASK_PROMPT = (
     "Search your stored memory of my past conversations for the messages relevant to this:\n{query}\n\n"
@@ -190,7 +190,7 @@ class Memory:
 
     def ask(self, query: str) -> AskResult:
         if disabled_globally():
-            raise MemoryError_("MSA memory is disabled (MSA_MEMORY_DISABLE=1).")
+            raise MemoryError_("0gm-memory is disabled (ZGM_MEMORY_DISABLE=1).")
         query = (query or "").strip()
         if not query:
             raise MemoryError_("The query is empty.")
@@ -257,7 +257,7 @@ class Memory:
         self, path: str | Path, rules: ProjectRules | None = None, *, flush: bool = True
     ) -> str:
         if disabled_globally():
-            return "Skipped: MSA memory is disabled (MSA_MEMORY_DISABLE=1). Nothing was read or sent."
+            return "Skipped: 0gm-memory is disabled (ZGM_MEMORY_DISABLE=1). Nothing was read or sent."
         p = Path(path).expanduser()
         if not p.is_file():
             raise MemoryError_(f"No such file: {p}")
@@ -271,9 +271,9 @@ class Memory:
         )
 
     def save_opencode(self, doc: dict, rules: ProjectRules | None = None, *, flush: bool = True) -> str:
-        """Save an OpenCode session given in the shape of `opencode session export` (see msa_memory.opencode)."""
+        """Save an OpenCode session given in the shape of `opencode session export` (see zgm_memory.opencode)."""
         if disabled_globally():
-            return "Skipped: MSA memory is disabled (MSA_MEMORY_DISABLE=1). Nothing was read or sent."
+            return "Skipped: 0gm-memory is disabled (ZGM_MEMORY_DISABLE=1). Nothing was read or sent."
         sid = str((doc.get("info") or {}).get("id") or "session")
         return self._save_parsed(
             lambda ignored: opencode_transcript(
@@ -287,12 +287,12 @@ class Memory:
     def _save_parsed(self, parse, rules: ProjectRules | None, flush: bool, name: str) -> str:
         t = parse(self._path_rule(rules))
         if rules is None:
-            # The transcript's own working directory decides which .msamemoryignore applies.
+            # The transcript's own working directory decides which .0gmmemoryignore applies.
             rules = load_project_rules(t.cwd) if t.cwd else self.rules
             if rules.path_globs:  # re-read so the project's path: rules drop tool output too
                 t = parse(rules.path_ignored)
         if rules.opted_out:
-            return f"Skipped: this project opts out of memory ({rules.root}/.msamemoryignore contains '*')."
+            return f"Skipped: this project opts out of memory ({rules.root}/.0gmmemoryignore contains '*')."
         return self.add_records(t.path, t.records, rules=rules, flush=flush, label=f"{name} ({t.format})")
 
     def add_records(
@@ -306,7 +306,7 @@ class Memory:
     ) -> str:
         """Buffer new records from one source (deduplicated by record id), then flush if the buffer is big enough."""
         if disabled_globally():
-            return "Skipped: MSA memory is disabled (MSA_MEMORY_DISABLE=1)."
+            return "Skipped: 0gm-memory is disabled (ZGM_MEMORY_DISABLE=1)."
         red = self._redactor(rules)
         records = list(records)
         with self.store.locked() as st:
@@ -377,7 +377,7 @@ class Memory:
 
     def _flush(self) -> list[str]:
         """Send full windows of the buffer. The state lock is held only to plan a window and to apply the result,
-        never during the network call (up to MSA_MEMORY_SAVE_TIMEOUT), so asks and other saves are not held up. A
+        never during the network call (up to ZGM_MEMORY_SAVE_TIMEOUT), so asks and other saves are not held up. A
         separate flush lock keeps two processes from sending the same window; if another process is already
         saving, this one leaves the buffer to it."""
         out: list[str] = []
@@ -448,7 +448,7 @@ class Memory:
             if e.quota:
                 hint = (
                     f" The wallet has reached its quota of {MEMORY_QUOTA} memories. Use a new wallet for this project, "
-                    "or raise MSA_MEMORY_FLUSH_TOKENS so each save holds more."
+                    "or raise ZGM_MEMORY_FLUSH_TOKENS so each save holds more."
                 )
             elif e.maybe_processed:
                 hint = " The server may still have saved it; if so, the next flush will save these messages again."
@@ -545,7 +545,7 @@ class Memory:
             f"{s['failed_flushes']} flushes failed.",
             f"Transcripts seen: {s['sources_seen']}. Spent from this state folder: ${s['spent_usd']:.4f}.",
             "These numbers cover this state folder only. Another agent on the same wallet with its own folder (Hermes "
-            "keeps one under $HERMES_HOME; MSA_MEMORY_HOME also changes it) counts its own saves and spend, and the "
+            "keeps one under $HERMES_HOME; ZGM_MEMORY_HOME also changes it) counts its own saves and spend, and the "
             f"wallet's {s['memory_quota']}-memory quota is shared by all of them.",
         ]
         if s["last_flush"]:
@@ -558,5 +558,5 @@ class Memory:
             )
             lines.append(f"Last flush {when}: {what}.")
         if s["disabled"]:
-            lines.append("MSA_MEMORY_DISABLE is set: nothing is read or sent.")
+            lines.append("ZGM_MEMORY_DISABLE is set: nothing is read or sent.")
         return "\n".join(lines)

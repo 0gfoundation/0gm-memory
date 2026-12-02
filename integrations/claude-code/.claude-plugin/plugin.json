@@ -1,27 +1,27 @@
 {
-  "name": "0gm-msa-memory",
+  "name": "0gm-memory",
   "displayName": "0GM-CMSA Memory",
   "version": "0.1.0",
   "description": "Long-term project memory, stored in 0GM-2.0's in-model memory (0GM-CMSA). Saves finished sessions (secrets redacted first) and returns dated, verbatim quotes of past work on request.",
   "author": { "name": "0G Foundation", "url": "https://github.com/0gfoundation" },
-  "homepage": "https://github.com/0gfoundation/0gm-msa-memory",
-  "repository": "https://github.com/0gfoundation/0gm-msa-memory",
+  "homepage": "https://github.com/0gfoundation/0gm-memory",
+  "repository": "https://github.com/0gfoundation/0gm-memory",
   "license": "MIT",
   "keywords": ["memory", "mcp", "0g", "msa", "long-term-memory"],
   "userConfig": {
-    "msa_memory_key": {
+    "zgm_memory_key": {
       "type": "string",
       "title": "0G API key for this project's wallet",
-      "description": "From https://pc.0g.ai. Use a wallet that holds only this project's memory. Leave empty to set MSA_MEMORY_KEY per project instead.",
+      "description": "From https://pc.0g.ai. Use a wallet that holds only this project's memory. Leave empty to set ZGM_MEMORY_KEY per project instead.",
       "sensitive": true,
       "required": false
     }
   },
   "mcpServers": {
-    "0gm-msa-memory": {
+    "0gm-memory": {
       "command": "uvx",
-      "args": ["0gm-msa-memory", "serve"],
-      "env": { "MSA_MEMORY_PLUGIN_KEY": "${user_config.msa_memory_key}" }
+      "args": ["0gm-memory", "serve"],
+      "env": { "ZGM_MEMORY_PLUGIN_KEY": "${user_config.zgm_memory_key}" }
     }
   }
 }

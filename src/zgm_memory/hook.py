@@ -1,7 +1,7 @@
 """Agent hook entry point (Claude Code SessionEnd/PreCompact, Codex SessionEnd/PreCompact).
 
 It runs inside the agent's hook budget (Claude Code gives SessionEnd hooks 1.5 s in total), so it does the minimum:
-read the hook JSON, note it in the hook log, and hand it to a detached worker (`0gm-msa-memory hook-worker`) that
+read the hook JSON, note it in the hook log, and hand it to a detached worker (`0gm-memory hook-worker`) that
 finds the transcript, resolves the key and saves. Only light standard-library modules are imported here, and the
 hook always exits 0: a memory hook must never break the agent's session.
 """
@@ -20,7 +20,7 @@ LOG_MAX_BYTES = 1_000_000
 
 
 def data_root() -> Path:
-    from msa_memory.config import data_root as _root  # config imports no network or third-party code
+    from zgm_memory.config import data_root as _root  # config imports no network or third-party code
 
     return _root()
 
@@ -46,7 +46,9 @@ def run(*, wait: bool = False) -> int:
     except (OSError, ValueError):
         raw = ""
     try:
-        if os.environ.get("MSA_MEMORY_DISABLE", "").strip().lower() in {"1", "true", "yes", "on"}:
+        from zgm_memory.config import disabled_globally
+
+        if disabled_globally():
             return 0
         try:
             data = json.loads(raw) if raw.strip() else {}
@@ -55,7 +57,7 @@ def run(*, wait: bool = False) -> int:
         if not isinstance(data, dict):
             data = {}
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else ""
-        from msa_memory.config import find_ignore_file, parse_ignore
+        from zgm_memory.config import find_ignore_file, parse_ignore
 
         ignore = find_ignore_file(cwd) if cwd else None
         if ignore and parse_ignore(ignore.read_text(encoding="utf-8", errors="replace")).opted_out:
@@ -73,7 +75,7 @@ def run(*, wait: bool = False) -> int:
                 kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
             else:
                 kwargs["start_new_session"] = True
-            proc = subprocess.Popen([sys.executable, "-m", "msa_memory", "hook-worker"], **kwargs)
+            proc = subprocess.Popen([sys.executable, "-m", "zgm_memory", "hook-worker"], **kwargs)
             try:
                 proc.stdin.write(json.dumps(data).encode())  # type: ignore[union-attr]
                 proc.stdin.close()  # type: ignore[union-attr]
@@ -82,5 +84,5 @@ def run(*, wait: bool = False) -> int:
             if wait:
                 proc.wait()
     except Exception as e:  # noqa: BLE001 - a hook must never break the agent's session
-        print(f"0gm-msa-memory hook: {e}", file=sys.stderr)
+        print(f"0gm-memory hook: {e}", file=sys.stderr)
     return 0

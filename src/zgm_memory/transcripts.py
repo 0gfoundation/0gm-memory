@@ -115,16 +115,18 @@ def _date(ts) -> str:
 # back in later lookups as if it were original work (seen in a real Codex session, 24 Nov 2026).
 OWN_TOOLS = ("ask_memory", "memory_status", "save_session")
 _OWN_NAME = re.compile(r"(?:^|_)(?:ask_memory|memory_status|save_session)$")
-# Codex calls MCP tools from a script tool: `await tools.mcp__0gm_msa_memory__ask_memory({...})`.
+# Codex calls MCP tools from a script tool: `await tools.mcp__0gm_memory__ask_memory({...})`.
 # and looks them up first: `ALL_TOOLS.filter(x => x.name.includes("ask_memory"))`.
-# OpenCode's Code Mode: `await tools["0gm-msa-memory"].ask_memory({...})`.
+# OpenCode's Code Mode: `await tools["0gm-memory"].ask_memory({...})`. Names from before the rename to 0gm-memory
+# (`0gm-msa-memory`, `mcp__0gm_msa_memory__ask_memory`, Hermes `msa_ask_memory`) still count: old transcripts hold them.
 _OWN_IN_INPUT = re.compile(
-    r"msa[\w-]*memory(?:__|\\?[\"']\]\.|\.)(?:ask_memory|memory_status|save_session)\b|\bmsa_ask_memory\b"
+    r"(?:0gm|zgm|msa)[\w-]*memory(?:__|\\?[\"']\]\.|\.)(?:ask_memory|memory_status|save_session)\b"
+    r"|\b(?:zgm|msa)_ask_memory\b"
     r"|[\"'](?:ask_memory|memory_status|save_session)[\"']"
 )
 
 # What our tools return: ask_memory's footer, memory_status's first line, save_session's buffer line, and our tool
-# descriptions (Codex lists tool schemas from a script: `ALL_TOOLS.filter(x => x.name.includes("msa_memory"))`).
+# descriptions (Codex lists tool schemas from a script: `ALL_TOOLS.filter(x => x.name.includes("0gm_memory"))`).
 _OWN_OUTPUT = re.compile(
     r"\[(?:msa|0GM-CMSA): memory tool |\bWallet [0-9a-f]{12} \(key from |Buffered locally, NOT yet in wallet memory"
     r"|long-term memory \((?:a 0GM-MSA wallet|0GM-CMSA memory)"
@@ -133,10 +135,11 @@ _OWN_OUTPUT = re.compile(
 
 def is_own_tool(name: str | None, tool_input=None) -> bool:
     """True for a call to ask_memory / memory_status / save_session from this package, under any agent's naming
-    (`mcp__plugin_0gm-msa-memory_0gm-msa-memory__ask_memory`, `mcp__0gm_msa_memory__ask_memory`, Hermes
-    `msa_ask_memory`), including a script tool whose input calls one."""
+    (`mcp__plugin_0gm-memory_0gm-memory__ask_memory`, `mcp__0gm_memory__ask_memory`, Hermes
+    `zgm_ask_memory`) and the names from before the rename (`0gm-msa-memory`, `msa_ask_memory`), including a script
+    tool whose input calls one."""
     n = (name or "").strip()
-    if n and _OWN_NAME.search(n) and ("msa" in n.lower() or n in OWN_TOOLS):
+    if n and _OWN_NAME.search(n) and (any(s in n.lower() for s in ("0gm", "zgm", "msa")) or n in OWN_TOOLS):
         return True
     if tool_input is None:
         return False

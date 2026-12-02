@@ -1,14 +1,14 @@
 # Add to ~/.codex/config.toml (all projects) or .codex/config.toml in a trusted project.
-[mcp_servers.0gm-msa-memory]
+[mcp_servers.0gm-memory]
 command = "uvx"
-args = ["0gm-msa-memory", "serve"]
+args = ["0gm-memory", "serve"]
 # Codex passes the server only the variables named here (plus a few basics such as HOME and PATH), so every setting
 # the package reads is listed; unset ones are skipped. Keep this in step with the README's Configuration table.
 env_vars = [
-  "MSA_MEMORY_KEY", "MSA_KEY_SERVICE", "ZG_API_KEY", "MSA_MEMORY_DISABLE", "MSA_MEMORY_HOME",
-  "MSA_MEMORY_FLUSH_TOKENS", "MSA_MEMORY_ASK_TIMEOUT", "MSA_MEMORY_SAVE_TIMEOUT", "MSA_MEMORY_MAX_RETRIES",
-  "MSA_MEMORY_TOOL_RESULT_CHARS", "MSA_MEMORY_NO_ENTROPY_REDACTION", "MSA_MEMORY_BASE_URL", "MSA_MEMORY_MODEL",
-  "MSA_MEMORY_ALLOW_HTTP",
+  "ZGM_MEMORY_KEY", "ZGM_MEMORY_KEY_SERVICE", "ZG_API_KEY", "ZGM_MEMORY_DISABLE", "ZGM_MEMORY_HOME",
+  "ZGM_MEMORY_FLUSH_TOKENS", "ZGM_MEMORY_ASK_TIMEOUT", "ZGM_MEMORY_SAVE_TIMEOUT", "ZGM_MEMORY_MAX_RETRIES",
+  "ZGM_MEMORY_TOOL_RESULT_CHARS", "ZGM_MEMORY_NO_ENTROPY_REDACTION", "ZGM_MEMORY_BASE_URL", "ZGM_MEMORY_MODEL",
+  "ZGM_MEMORY_ALLOW_HTTP",
 ]
 startup_timeout_sec = 30         # the first uvx run downloads the package
 tool_timeout_sec = 300           # ask_memory can take over a minute on a large wallet

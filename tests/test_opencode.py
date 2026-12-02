@@ -12,9 +12,9 @@ import time
 
 import pytest
 
-from msa_memory import opencode
-from msa_memory.cli import main
-from msa_memory.transcripts import opencode_transcript, read_transcript
+from zgm_memory import opencode
+from zgm_memory.cli import main
+from zgm_memory.transcripts import opencode_transcript, read_transcript
 
 from .conftest import FIXTURES
 
@@ -103,7 +103,7 @@ def db(tmp_path, monkeypatch):
         ],
     )
     monkeypatch.setenv("OPENCODE_DB", str(path))
-    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "k")
     return proj
 
 
@@ -167,7 +167,7 @@ def test_redaction_applies_to_the_backfill(tmp_path, monkeypatch, capsys):
         path, [(variant("ses_secret000001", str(proj), f"vendor key {key}", 1795400000000), str(proj), None)]
     )
     monkeypatch.setenv("OPENCODE_DB", str(path))
-    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "k")
     assert main(["save", "--opencode", "--no-flush", "--cwd", str(proj)]) == 0
     assert "openai-key" in capsys.readouterr().out
     state = next((tmp_path / "home" / "wallets").iterdir()) / "state.json"
@@ -183,7 +183,7 @@ def test_unknown_database_layout_falls_back_to_the_command(tmp_path, monkeypatch
     con.commit()
     con.close()
     monkeypatch.setenv("OPENCODE_DB", str(bad))
-    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "k")
     calls = []
 
     def fake_run(cmd, **kw):
@@ -194,7 +194,7 @@ def test_unknown_database_layout_falls_back_to_the_command(tmp_path, monkeypatch
             body = variant("ses_cli000000001", str(proj), "From the command.", 1795400000000)
         return subprocess.CompletedProcess(cmd, 0, json.dumps(body).encode(), b"")
 
-    monkeypatch.setattr("msa_memory.opencode.subprocess.run", fake_run)
+    monkeypatch.setattr("zgm_memory.opencode.subprocess.run", fake_run)
     assert main(["save", "--opencode", "--no-flush", "--cwd", str(proj)]) == 0
     assert "(opencode)" in capsys.readouterr().out
     assert calls[0][:2] == ["session", "list"] and calls[1] == [
@@ -206,15 +206,15 @@ def test_unknown_database_layout_falls_back_to_the_command(tmp_path, monkeypatch
 
 
 def test_no_database_and_no_command_is_a_clear_error(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "k")
     assert main(["save", "--opencode", "--cwd", str(tmp_path)]) == 1
     assert "could not run opencode" in capsys.readouterr().err
 
 
 def test_since_and_session_filter_claude_sessions(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "k")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "cc"))
-    from msa_memory.transcripts import claude_project_dir
+    from zgm_memory.transcripts import claude_project_dir
 
     d = claude_project_dir(tmp_path)
     d.mkdir(parents=True)
@@ -236,7 +236,7 @@ def test_exported_file_still_reads_as_opencode():
 
 
 def test_hook_worker_reads_the_database_first(db, monkeypatch, capsys):
-    monkeypatch.setattr("msa_memory.opencode.subprocess.run", lambda *a, **k: pytest.fail("command used"))
+    monkeypatch.setattr("zgm_memory.opencode.subprocess.run", lambda *a, **k: pytest.fail("command used"))
     payload = {"opencode_session_id": "ses_projnew00001", "cwd": str(db)}
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
     assert main(["hook-worker"]) == 0

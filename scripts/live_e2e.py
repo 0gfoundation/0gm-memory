@@ -7,10 +7,10 @@
   all     before, save, after
 
 The sessions are invented (a project called Quillfern) and generated deterministically; three facts are planted
-once each, and two fake secrets are planted to check they never leave the machine. Needs MSA_MEMORY_KEY for a test
-wallet. State goes to a fresh MSA_MEMORY_HOME under --out, so local buffers from other runs are not mixed in.
+once each, and two fake secrets are planted to check they never leave the machine. Needs ZGM_MEMORY_KEY for a test
+wallet. State goes to a fresh ZGM_MEMORY_HOME under --out, so local buffers from other runs are not mixed in.
 
-Usage: MSA_MEMORY_KEY=... python scripts/live_e2e.py all --out e2e-results
+Usage: ZGM_MEMORY_KEY=... python scripts/live_e2e.py all --out e2e-results
 Spend is read from the server's billing field and printed; a run costs well under $0.50.
 """
 
@@ -157,7 +157,7 @@ def make_sessions(out: Path, secrets: list[str]) -> list[Path]:
 
 
 def mcp(env: dict, calls: list[tuple[str, dict]]) -> list[dict]:
-    p = subprocess.Popen([sys.executable, "-m", "msa_memory", "serve"], stdin=subprocess.PIPE,
+    p = subprocess.Popen([sys.executable, "-m", "zgm_memory", "serve"], stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, text=True, env=env)  # fmt: skip
 
     def rpc(i, method, params=None):
@@ -198,12 +198,12 @@ def main() -> int:
     ap.add_argument("step", choices=["before", "save", "after", "all"])
     ap.add_argument("--out", default="e2e-results")
     a = ap.parse_args()
-    if not os.environ.get("MSA_MEMORY_KEY"):
-        sys.exit("Set MSA_MEMORY_KEY to a test wallet's key.")
+    if not os.environ.get("ZGM_MEMORY_KEY"):
+        sys.exit("Set ZGM_MEMORY_KEY to a test wallet's key.")
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     home = out / "state"
-    env = dict(os.environ, MSA_MEMORY_HOME=str(home))
+    env = dict(os.environ, ZGM_MEMORY_HOME=str(home))
     # Fake secrets, made fresh per run and never printed.
     rng = random.SystemRandom()
     alnum = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"

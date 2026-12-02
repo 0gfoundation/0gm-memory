@@ -2,10 +2,10 @@
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "0gm-msa-memory": {
+      "0gm-memory": {
         "type": "local",
-        "command": ["uvx", "0gm-msa-memory", "serve"],
-        "environment": { "MSA_MEMORY_KEY": "{env:MSA_MEMORY_KEY}" },
+        "command": ["uvx", "0gm-memory", "serve"],
+        "environment": { "ZGM_MEMORY_KEY": "{env:ZGM_MEMORY_KEY}" },
         "timeout": { "execution": 300000 }
       }
     }

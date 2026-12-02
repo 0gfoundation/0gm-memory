@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from msa_memory.client import RouterClient
-from msa_memory.config import Settings
+from zgm_memory.client import RouterClient
+from zgm_memory.config import Settings
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FAKE_KEY = "test-key-not-a-real-wallet"
@@ -17,19 +18,18 @@ FAKE_KEY = "test-key-not-a-real-wallet"
 
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch, tmp_path):
-    """No test touches the real data dir, a real key or a real .msamemoryignore."""
-    for name in (
-        "MSA_MEMORY_KEY",
-        "ZG_API_KEY",
-        "MSA_KEY_SERVICE",
-        "MSA_MEMORY_DISABLE",
-        "MSA_MEMORY_BASE_URL",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("MSA_MEMORY_HOME", str(tmp_path / "home"))
+    """No test touches the real data dir, a real key or a real .0gmmemoryignore."""
+    # Every setting under its current or pre-rename name (ZGM_MEMORY_*, MSA_MEMORY_*, MSA_KEY_SERVICE).
+    for name in list(os.environ):
+        if name.startswith(("ZGM_MEMORY_", "MSA_MEMORY_", "CLAUDE_PLUGIN_OPTION_")) or name in (
+            "ZG_API_KEY",
+            "MSA_KEY_SERVICE",
+        ):
+            monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ZGM_MEMORY_HOME", str(tmp_path / "home"))
     # Never read a real OpenCode database or run a real opencode binary.
     monkeypatch.setenv("OPENCODE_DB", str(tmp_path / "no-opencode.db"))
-    monkeypatch.setenv("MSA_MEMORY_OPENCODE_BIN", str(tmp_path / "no-opencode-bin"))
+    monkeypatch.setenv("ZGM_MEMORY_OPENCODE_BIN", str(tmp_path / "no-opencode-bin"))
     monkeypatch.chdir(tmp_path)
     yield
 
@@ -136,8 +136,8 @@ def fake_router(monkeypatch):
     srv.reply = reply
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
-    monkeypatch.setenv("MSA_MEMORY_BASE_URL", f"http://127.0.0.1:{srv.server_port}/v1")
-    monkeypatch.setenv("MSA_MEMORY_ALLOW_HTTP", "1")
-    monkeypatch.setenv("MSA_MEMORY_KEY", FAKE_KEY)
+    monkeypatch.setenv("ZGM_MEMORY_BASE_URL", f"http://127.0.0.1:{srv.server_port}/v1")
+    monkeypatch.setenv("ZGM_MEMORY_ALLOW_HTTP", "1")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", FAKE_KEY)
     yield srv
     srv.shutdown()

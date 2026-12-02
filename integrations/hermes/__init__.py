@@ -5,7 +5,7 @@ the 0G router as one plain multi-turn call, which the server archives into the w
 tool, not automatic prefetch: a lookup takes seconds to over a minute, too slow to run before every turn.
 
 All work runs in this provider's instance, bound to the profile's HERMES_HOME in initialize(). The key comes from
-Hermes's secret scope (MSA_MEMORY_KEY), never from os.environ or files.
+Hermes's secret scope (ZGM_MEMORY_KEY), never from os.environ or files.
 """
 
 from __future__ import annotations
@@ -23,11 +23,13 @@ from agent.secret_scope import get_secret
 
 logger = logging.getLogger(__name__)
 
-NAME = "0gm-msa-memory"
-KEY_ENV = "MSA_MEMORY_KEY"
+NAME = "0gm-memory"
+KEY_ENV = "ZGM_MEMORY_KEY"
+LEGACY_KEY_ENV = "MSA_MEMORY_KEY"  # the name before the rename to 0gm-memory, still read
+LEGACY_NAME = "0gm-msa-memory"
 
 ASK_SCHEMA = {
-    "name": "msa_ask_memory",
+    "name": "zgm_ask_memory",
     "description": (
         "Search long-term memory (0GM-CMSA memory holding past conversations) for messages relevant to a question. "
         "Returns VERBATIM quotes of past messages with their dates, or NO RELEVANT MESSAGES; it does not answer, so "
@@ -43,18 +45,18 @@ ASK_SCHEMA = {
     },
 }
 STATUS_SCHEMA = {
-    "name": "msa_memory_status",
+    "name": "zgm_memory_status",
     "description": "What is buffered locally and what has been saved to 0GM-CMSA memory. Free, no network call.",
     "parameters": {"type": "object", "properties": {}},
 }
 
 
 def _recall_only(messages) -> bool:
-    """True when the last turn's only tool calls were this provider's own (msa_ask_memory, msa_memory_status).
+    """True when the last turn's only tool calls were this provider's own (zgm_ask_memory, zgm_memory_status).
     `messages` is Hermes's OpenAI-style history; the turn is everything after the last user message."""
     if not messages:
         return False
-    from msa_memory.transcripts import is_own_tool
+    from zgm_memory.transcripts import is_own_tool
 
     own = other = 0
     for m in reversed(messages):
@@ -71,11 +73,15 @@ def _recall_only(messages) -> bool:
     return bool(own) and not other
 
 
+def _key() -> str:
+    return (get_secret(KEY_ENV) or get_secret(LEGACY_KEY_ENV) or "").strip()
+
+
 def _tool_error(msg: str) -> str:
     return json.dumps({"error": str(msg)[:2000]}, ensure_ascii=False)
 
 
-class MsaMemoryProvider(MemoryProvider):
+class ZgmMemoryProvider(MemoryProvider):
     def __init__(self) -> None:
         self._memory = None
         self._session_id = ""
@@ -90,25 +96,27 @@ class MsaMemoryProvider(MemoryProvider):
     # ---------- lifecycle ----------
 
     def is_available(self) -> bool:
-        return bool(get_secret(KEY_ENV)) and importlib.util.find_spec("msa_memory") is not None
+        return bool(_key()) and importlib.util.find_spec("zgm_memory") is not None
 
     def unavailable_reason(self) -> str:
-        if importlib.util.find_spec("msa_memory") is None:
+        if importlib.util.find_spec("zgm_memory") is None:
             return (
-                "The 0gm-msa-memory Python package is not importable from Hermes's environment. It is this plugin's "
+                "The 0gm-memory Python package is not importable from Hermes's environment. It is this plugin's "
                 "declared dependency (python_dependencies in plugin.yaml, from PyPI); see the plugin README for how "
                 "to install it."
             )
         return f"Set {KEY_ENV} (hermes memory setup) to an API key from https://pc.0g.ai."
 
     def initialize(self, session_id: str, **kwargs) -> None:
-        from msa_memory.config import ProjectRules, Settings, load_project_rules
-        from msa_memory.memory import Memory
+        from zgm_memory.config import ProjectRules, Settings, load_project_rules, migrate_dir
+        from zgm_memory.memory import Memory
 
-        key = get_secret(KEY_ENV) or ""
+        key = _key()
         settings = Settings.from_env(key=key)
         settings.key_source = "hermes secret"
-        settings.home = Path(kwargs["hermes_home"]) / NAME
+        settings.home = migrate_dir(
+            Path(kwargs["hermes_home"]) / LEGACY_NAME, Path(kwargs["hermes_home"]) / NAME
+        )
         cwd = kwargs.get("cwd")
         rules = load_project_rules(cwd) if cwd else ProjectRules()
         self._memory = Memory(settings, rules=rules)
@@ -123,7 +131,7 @@ class MsaMemoryProvider(MemoryProvider):
 
     def system_prompt_block(self) -> str:
         return (
-            "Long-term memory: call msa_ask_memory when the user refers to earlier conversations or decisions you do "
+            "Long-term memory: call zgm_ask_memory when the user refers to earlier conversations or decisions you do "
             "not have in context. It returns dated verbatim quotes, not answers."
         )
 
@@ -134,13 +142,13 @@ class MsaMemoryProvider(MemoryProvider):
 
     def handle_tool_call(self, tool_name: str, args: dict[str, Any], **kwargs) -> str:
         if self._memory is None:
-            return _tool_error("0gm-msa-memory is not initialized")
+            return _tool_error("0gm-memory is not initialized")
         try:
-            if tool_name == "msa_ask_memory":
+            if tool_name == "zgm_ask_memory":
                 return json.dumps(
                     {"result": self._memory.ask(str(args.get("query", ""))).render()}, ensure_ascii=False
                 )
-            if tool_name == "msa_memory_status":
+            if tool_name == "zgm_memory_status":
                 return json.dumps({"result": self._memory.status_text()}, ensure_ascii=False)
         except Exception as e:  # noqa: BLE001 - errors go back to the model
             return _tool_error(f"{type(e).__name__}: {e}")
@@ -153,7 +161,7 @@ class MsaMemoryProvider(MemoryProvider):
     ) -> None:
         if not self._writes or self._memory is None or not (user_content or assistant_content):
             return
-        from msa_memory.transcripts import Record
+        from zgm_memory.transcripts import Record
 
         self._turn += 1
         sid = session_id or self._session_id or "session"
@@ -170,13 +178,13 @@ class MsaMemoryProvider(MemoryProvider):
 
         def _save() -> None:
             try:
-                logger.debug("0gm-msa-memory: %s", memory.add_records(f"hermes:{sid}", records))
+                logger.debug("0gm-memory: %s", memory.add_records(f"hermes:{sid}", records))
             except Exception as e:  # noqa: BLE001 - never break the agent's turn
-                logger.warning("0gm-msa-memory save failed: %s", e)
+                logger.warning("0gm-memory save failed: %s", e)
 
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=5.0)
-        self._thread = spawn_context_thread(_save, name="msa-memory-sync")
+        self._thread = spawn_context_thread(_save, name="zgm-memory-sync")
         self._thread.start()
 
     def on_session_end(self, messages: list[dict[str, Any]]) -> None:
@@ -207,4 +215,4 @@ class MsaMemoryProvider(MemoryProvider):
 
 
 def register(ctx) -> None:
-    ctx.register_memory_provider(MsaMemoryProvider())
+    ctx.register_memory_provider(ZgmMemoryProvider())

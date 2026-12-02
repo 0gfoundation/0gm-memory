@@ -1,14 +1,14 @@
-name: 0gm-msa-memory
+name: 0gm-memory
 version: 0.1.0
 description: "0GM-CMSA memory: saves conversations to 0GM-2.0's in-model memory (secrets redacted first) and returns dated, verbatim quotes of past messages."
 requires_hermes: ">=0.21.6"
 license: MIT
-homepage: https://github.com/0gfoundation/0gm-msa-memory
+homepage: https://github.com/0gfoundation/0gm-memory
 tags: [memory, 0g, msa]
 requires_env:
-  - MSA_MEMORY_KEY
+  - ZGM_MEMORY_KEY
 python_dependencies:
-  - "0gm-msa-memory>=0.1,<0.2"
+  - "0gm-memory>=0.1,<0.2"
 hooks:
   - sync_turn
   - on_session_end

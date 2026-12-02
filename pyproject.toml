@@ -3,7 +3,7 @@ requires = ["hatchling>=1.24"]
 build-backend = "hatchling.build"
 
 [project]
-name = "0gm-msa-memory"
+name = "0gm-memory"
 dynamic = ["version"]
 description = "Long-term memory for coding agents, stored in 0GM-2.0's in-model memory (0GM-CMSA). MCP server, CLI and agent hooks."
 readme = "README.md"
@@ -32,25 +32,26 @@ dependencies = []
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
-0gm-msa-memory = "msa_memory.entry:main"
+0gm-memory = "zgm_memory.entry:main"
+0gm-msa-memory = "zgm_memory.entry:legacy_main"  # deprecated alias, kept for existing configs
 
 [project.urls]
-Homepage = "https://github.com/0gfoundation/0gm-msa-memory"
-Issues = "https://github.com/0gfoundation/0gm-msa-memory/issues"
-Changelog = "https://github.com/0gfoundation/0gm-msa-memory/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/0gfoundation/0gm-memory"
+Issues = "https://github.com/0gfoundation/0gm-memory/issues"
+Changelog = "https://github.com/0gfoundation/0gm-memory/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
-path = "src/msa_memory/__init__.py"
+path = "src/zgm_memory/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/msa_memory"]
+packages = ["src/zgm_memory"]
 
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/tests", "/README.md", "/LICENSE", "/CHANGELOG.md", "/PRIVACY.md", "/SECURITY.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["live: calls the real 0G router; needs MSA_MEMORY_LIVE=1 and a key"]
+markers = ["live: calls the real 0G router; needs ZGM_MEMORY_LIVE=1 and a key"]
 addopts = "-ra"
 
 [tool.ruff]

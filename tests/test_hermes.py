@@ -18,7 +18,7 @@ PLUGIN = Path(__file__).resolve().parents[1] / "integrations" / "hermes" / "__in
 
 @pytest.fixture
 def provider_mod(monkeypatch):
-    secrets = {"MSA_MEMORY_KEY": "hermes-test-key"}
+    secrets = {"ZGM_MEMORY_KEY": "hermes-test-key"}
     mp = types.ModuleType("agent.memory_provider")
 
     class MemoryProvider:  # the parts of the ABC the plugin uses
@@ -33,7 +33,7 @@ def provider_mod(monkeypatch):
     monkeypatch.setitem(sys.modules, "agent", types.ModuleType("agent"))
     monkeypatch.setitem(sys.modules, "agent.memory_provider", mp)
     monkeypatch.setitem(sys.modules, "agent.secret_scope", ss)
-    spec = importlib.util.spec_from_file_location("hermes_msa_plugin", PLUGIN)
+    spec = importlib.util.spec_from_file_location("hermes_zgm_plugin", PLUGIN)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod._secrets = secrets
@@ -41,7 +41,7 @@ def provider_mod(monkeypatch):
 
 
 def make(mod, tmp_path, **kw):
-    p = mod.MsaMemoryProvider()
+    p = mod.ZgmMemoryProvider()
     p.initialize("sess-1", hermes_home=str(tmp_path / "hh"), platform="cli", **kw)
     return p
 
@@ -51,19 +51,19 @@ def test_register_returns_new_instances(provider_mod):
     ctx = types.SimpleNamespace(register_memory_provider=got.append)
     provider_mod.register(ctx)
     provider_mod.register(ctx)
-    assert got[0] is not got[1] and got[0].name == "0gm-msa-memory"
+    assert got[0] is not got[1] and got[0].name == "0gm-memory"
 
 
 def test_availability(provider_mod):
-    p = provider_mod.MsaMemoryProvider()
+    p = provider_mod.ZgmMemoryProvider()
     assert p.is_available()
     provider_mod._secrets.clear()
-    assert not p.is_available() and "MSA_MEMORY_KEY" in p.unavailable_reason()
+    assert not p.is_available() and "ZGM_MEMORY_KEY" in p.unavailable_reason()
 
 
 def test_state_is_under_hermes_home(provider_mod, tmp_path):
     p = make(provider_mod, tmp_path)
-    assert str(p._memory.s.wallet_dir).startswith(str(tmp_path / "hh" / "0gm-msa-memory"))
+    assert str(p._memory.s.wallet_dir).startswith(str(tmp_path / "hh" / "0gm-memory"))
 
 
 def test_sync_turn_buffers_redacted_text(provider_mod, tmp_path):
@@ -88,11 +88,11 @@ def test_tools(provider_mod, tmp_path, make_client):
     tr = FakeTransport([(200, answer('[2026-10-02] User: "x"'))])
     p._memory.client = make_client(tr)
     names = [s["name"] for s in p.get_tool_schemas()]
-    assert names == ["msa_ask_memory", "msa_memory_status"]
-    out = json.loads(p.handle_tool_call("msa_ask_memory", {"query": "what port?"}))
+    assert names == ["zgm_ask_memory", "zgm_memory_status"]
+    out = json.loads(p.handle_tool_call("zgm_ask_memory", {"query": "what port?"}))
     assert '[2026-10-02] User: "x"' in out["result"]
-    assert "Buffered" in json.loads(p.handle_tool_call("msa_memory_status", {}))["result"]
-    assert "error" in json.loads(p.handle_tool_call("msa_ask_memory", {"query": ""}))
+    assert "Buffered" in json.loads(p.handle_tool_call("zgm_memory_status", {}))["result"]
+    assert "error" in json.loads(p.handle_tool_call("zgm_ask_memory", {"query": ""}))
     assert "error" in json.loads(p.handle_tool_call("nope", {}))
 
 
@@ -100,7 +100,7 @@ def test_recall_only_turn_saves_the_question_not_the_answer(provider_mod, tmp_pa
     p = make(provider_mod, tmp_path)
     history = [
         {"role": "user", "content": "when does the cron run?"},
-        {"role": "assistant", "tool_calls": [{"function": {"name": "msa_ask_memory", "arguments": "{}"}}]},
+        {"role": "assistant", "tool_calls": [{"function": {"name": "zgm_ask_memory", "arguments": "{}"}}]},
         {"role": "tool", "content": '[2026-11-20] User: "04:10"'},
         {"role": "assistant", "content": "At 04:10 (local buffer)."},
     ]
@@ -113,7 +113,7 @@ def test_recall_only_turn_saves_the_question_not_the_answer(provider_mod, tmp_pa
         {"role": "user", "content": "move it to 05:00"},
         {
             "role": "assistant",
-            "tool_calls": [{"function": {"name": "msa_ask_memory"}}, {"function": {"name": "terminal"}}],
+            "tool_calls": [{"function": {"name": "zgm_ask_memory"}}, {"function": {"name": "terminal"}}],
         },
         {"role": "assistant", "content": "Moved to 05:00."},
     ]
@@ -125,9 +125,9 @@ def test_recall_only_turn_saves_the_question_not_the_answer(provider_mod, tmp_pa
 def test_unavailable_reason_when_package_missing(provider_mod, monkeypatch):
     real = provider_mod.importlib.util.find_spec
     monkeypatch.setattr(
-        provider_mod.importlib.util, "find_spec", lambda name: None if name == "msa_memory" else real(name)
+        provider_mod.importlib.util, "find_spec", lambda name: None if name == "zgm_memory" else real(name)
     )
-    p = provider_mod.MsaMemoryProvider()
+    p = provider_mod.ZgmMemoryProvider()
     reason = p.unavailable_reason()
     assert not p.is_available()
     assert "not importable" in reason and "python_dependencies" in reason and "reinstall" not in reason

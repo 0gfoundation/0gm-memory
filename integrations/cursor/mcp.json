@@ -1,13 +1,13 @@
 {
   "mcpServers": {
-    "0gm-msa-memory": {
+    "0gm-memory": {
       "command": "uvx",
       "args": [
-        "0gm-msa-memory",
+        "0gm-memory",
         "serve"
       ],
       "env": {
-        "MSA_MEMORY_KEY": "${env:MSA_MEMORY_KEY}"
+        "ZGM_MEMORY_KEY": "${env:ZGM_MEMORY_KEY}"
       }
     }
   }
