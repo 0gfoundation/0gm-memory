@@ -10,7 +10,7 @@ Fixes from real-agent tests in Claude Code, Codex, OpenCode and Hermes (24 Nov 2
 ### Added
 - OpenCode: MCP config snippet and a save plugin (`integrations/opencode`). The plugin uses OpenCode's
   `experimental.idle` session hook; a detached worker reads the session from OpenCode's database (falling back to
-  `opencode session export`) and saves it. New parser for OpenCode sessions; `OPENCODE_DB`, `MSA_MEMORY_OPENCODE_BIN`.
+  `opencode session export`) and saves it. New parser for OpenCode sessions; `OPENCODE_DB`, `ZGM_MEMORY_OPENCODE_BIN`.
 - `save --opencode` saves a project's past OpenCode sessions straight from OpenCode's database (read-only), skipping
   subagent sessions; it falls back to `opencode session list` and `session export`. `--since YYYY-MM-DD` and
   `--session ID` narrow `--claude`, `--codex` and `--opencode`. OpenCode sessions are keyed by session id and their
@@ -20,13 +20,21 @@ Fixes from real-agent tests in Claude Code, Codex, OpenCode and Hermes (24 Nov 2
   BEAM-10M and real-session results with a chart, privacy, cost, limits and FAQ.
 
 ### Changed
+- Renamed to `0gm-memory` (repository `0gfoundation/0gm-memory`, registry id `io.github.0gfoundation/0gm-memory`,
+  MCP server and plugin name `0gm-memory`, Hermes tools `zgm_ask_memory` and `zgm_memory_status`). The Python import
+  package is `zgm_memory`, since an identifier cannot start with a digit. Settings are `ZGM_MEMORY_*` (the keychain
+  item is `ZGM_MEMORY_KEY_SERVICE`) and the ignore file is `.0gmmemoryignore`. The old names still work: `MSA_MEMORY_*`
+  and `MSA_KEY_SERVICE` are read as fallbacks (the new name wins), `.msamemoryignore` is still read, `0gm-msa-memory`
+  remains as a deprecated alias command, and the old data folder (`0gm-msa-memory`, and `$HERMES_HOME/0gm-msa-memory`)
+  is copied to the new one on first run and left in place. Transcripts that call the tools by their old names are
+  still recognised, so old memory lookups are never saved back.
 - Naming: the model is 0GM-2.0 and its memory 0GM-CMSA ("0GM-CMSA memory", or "0GM-2.0's in-model memory"),
   across the README, docs, manifests, `server.json`, `plugin.yaml`, tool descriptions, CLI help and messages. The
   `ask_memory` footer reads `[0GM-CMSA: memory tool ...]`; transcripts with the old footer or tool description are
   still recognised and not saved back. The package, console script, module paths, environment variables and
   registry ids are unchanged. The default model id stays `0gm-msa-1.1-35b` (the 0GM-2.0 preview id) until the
-  0GM-2.0 id is live; `MSA_MEMORY_MODEL` overrides it.
-- Hooks prefer a persistent install (`uv tool install` / `pipx install 0gm-msa-memory`) and fall back to `uvx`; if
+  0GM-2.0 id is live; `ZGM_MEMORY_MODEL` overrides it.
+- Hooks prefer a persistent install (`uv tool install` / `pipx install 0gm-memory`) and fall back to `uvx`; if
   neither is on `PATH` they fail with a message saying what to install. The `uvx` fallback starts in the background,
   so a first build (1 to 2 s) no longer overruns Claude Code's 1.5 s SessionEnd budget (it used to, and that session
   was not saved).
@@ -39,8 +47,8 @@ Fixes from real-agent tests in Claude Code, Codex, OpenCode and Hermes (24 Nov 2
 - Local buffer matches show the whole message up to 1,000 characters, centred on the match (was about 360).
 - `memory_status` says its numbers cover one state folder (Hermes keeps its own).
 - Codex: `env_vars` lists every setting the package reads, so the MCP server and the hooks agree.
-- Cursor: `${env:MSA_MEMORY_KEY}` everywhere, the interpolation form Cursor documents.
-- Hermes: clearer message when the `0gm-msa-memory` package is missing.
+- Cursor: `${env:ZGM_MEMORY_KEY}` everywhere, the interpolation form Cursor documents.
+- Hermes: clearer message when the `0gm-memory` package is missing.
 
 ### Fixed
 - Memory lookups were saved back into memory and came back in later lookups as if they were original work. Calls to
@@ -85,5 +93,5 @@ First public release.
 - Integrations: Claude Code plugin with SessionEnd and PreCompact hooks, Cursor plugin, Codex config and hooks, Cline
   install notes, Hermes Agent memory provider, MCP registry `server.json`, Dockerfile.
 
-[Unreleased]: https://github.com/0gfoundation/0gm-msa-memory/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/0gfoundation/0gm-msa-memory/releases/tag/v0.1.0
+[Unreleased]: https://github.com/0gfoundation/0gm-memory/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/0gfoundation/0gm-memory/releases/tag/v0.1.0

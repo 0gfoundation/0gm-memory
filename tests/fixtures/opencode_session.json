@@ -126,7 +126,7 @@
           "state": {
             "status": "completed",
             "input": {
-              "code": "return await tools[\"0gm-msa-memory\"].ask_memory({query: \"dev server port\"});"
+              "code": "return await tools[\"0gm-memory\"].ask_memory({query: \"dev server port\"});"
             },
             "content": [
               {

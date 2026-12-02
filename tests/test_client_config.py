@@ -5,8 +5,8 @@ import urllib.error
 
 import pytest
 
-from msa_memory.client import RouterError
-from msa_memory.config import (
+from zgm_memory.client import RouterError
+from zgm_memory.config import (
     ConfigError,
     Settings,
     data_root,
@@ -16,7 +16,7 @@ from msa_memory.config import (
     resolve_key,
     wallet_id,
 )
-from msa_memory.dateindex import DateIndex
+from zgm_memory.dateindex import DateIndex
 
 from .conftest import FakeTransport, answer
 
@@ -79,40 +79,40 @@ def test_error_message_never_contains_key(make_client):
 
 
 def test_key_order(monkeypatch):
-    with pytest.raises(ConfigError, match="MSA_MEMORY_KEY"):
+    with pytest.raises(ConfigError, match="ZGM_MEMORY_KEY"):
         resolve_key()
     monkeypatch.setenv("ZG_API_KEY", "zg")
     assert resolve_key() == ("zg", "ZG_API_KEY")
-    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_MSA_MEMORY_KEY", "pl")
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_ZGM_MEMORY_KEY", "pl")
     assert resolve_key() == ("pl", "plugin settings")
-    monkeypatch.setenv("MSA_MEMORY_KEY", "mm")
-    assert resolve_key() == ("mm", "MSA_MEMORY_KEY")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "mm")
+    assert resolve_key() == ("mm", "ZGM_MEMORY_KEY")
 
 
 def test_keychain_only_on_macos(monkeypatch):
-    monkeypatch.setenv("MSA_KEY_SERVICE", "item")
+    monkeypatch.setenv("ZGM_MEMORY_KEY_SERVICE", "item")
     monkeypatch.setattr("sys.platform", "linux")
     with pytest.raises(ConfigError, match="macOS"):
         resolve_key()
 
 
 def test_settings_validation(monkeypatch):
-    monkeypatch.setenv("MSA_MEMORY_KEY", "k")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "k")
     assert Settings.from_env().flush_tokens == 70_000
-    monkeypatch.setenv("MSA_MEMORY_FLUSH_TOKENS", "1000")
+    monkeypatch.setenv("ZGM_MEMORY_FLUSH_TOKENS", "1000")
     with pytest.raises(ConfigError, match="threshold"):
         Settings.from_env()
-    monkeypatch.setenv("MSA_MEMORY_FLUSH_TOKENS", "abc")
+    monkeypatch.setenv("ZGM_MEMORY_FLUSH_TOKENS", "abc")
     with pytest.raises(ConfigError, match="whole number"):
         Settings.from_env()
-    monkeypatch.delenv("MSA_MEMORY_FLUSH_TOKENS")
-    monkeypatch.setenv("MSA_MEMORY_BASE_URL", "http://example.com/v1")
+    monkeypatch.delenv("ZGM_MEMORY_FLUSH_TOKENS")
+    monkeypatch.setenv("ZGM_MEMORY_BASE_URL", "http://example.com/v1")
     with pytest.raises(ConfigError, match="https"):
         Settings.from_env()
 
 
 def test_settings_repr_hides_key(monkeypatch):
-    monkeypatch.setenv("MSA_MEMORY_KEY", "very-secret-value")
+    monkeypatch.setenv("ZGM_MEMORY_KEY", "very-secret-value")
     assert "very-secret-value" not in repr(Settings.from_env())
 
 
@@ -125,25 +125,25 @@ def test_wallet_dir_is_per_key_and_under_data_root(tmp_path):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="pathlib cannot build POSIX paths on Windows")
 def test_data_root_platforms(monkeypatch, tmp_path):
-    monkeypatch.delenv("MSA_MEMORY_HOME")
+    monkeypatch.delenv("ZGM_MEMORY_HOME")
     monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr("os.name", "posix")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
-    assert data_root() == tmp_path / "xdg" / "0gm-msa-memory"
+    assert data_root() == tmp_path / "xdg" / "0gm-memory"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows data directory")
 def test_data_root_windows(monkeypatch, tmp_path):
-    monkeypatch.delenv("MSA_MEMORY_HOME")
+    monkeypatch.delenv("ZGM_MEMORY_HOME")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
-    assert data_root() == tmp_path / "local" / "0gm-msa-memory"
+    assert data_root() == tmp_path / "local" / "0gm-memory"
 
 
 def test_ignore_file(tmp_path):
-    (tmp_path / ".msamemoryignore").write_text("# c\nAcme Corp\nre:INV-\\d+\npath:legal/**\n")
+    (tmp_path / ".0gmmemoryignore").write_text("# c\nAcme Corp\nre:INV-\\d+\npath:legal/**\n")
     sub = tmp_path / "a" / "b"
     sub.mkdir(parents=True)
-    assert find_ignore_file(sub) == tmp_path / ".msamemoryignore"
+    assert find_ignore_file(sub) == tmp_path / ".0gmmemoryignore"
     r = load_project_rules(sub)
     assert (
         r.literals == ["Acme Corp"] and r.patterns[0].pattern == "INV-\\d+" and r.path_globs == ["legal/**"]
@@ -202,12 +202,12 @@ def test_codex_snippet_passes_every_setting_the_package_reads():
 
     root = Path(__file__).resolve().parents[1]
     cfg = tomllib.loads((root / "integrations" / "codex" / "config.toml").read_text())
-    passed = set(cfg["mcp_servers"]["0gm-msa-memory"]["env_vars"])
+    passed = set(cfg["mcp_servers"]["0gm-memory"]["env_vars"])
     read = set()
-    for f in (root / "src" / "msa_memory").glob("*.py"):
-        read |= set(re.findall(r"[\"']((?:MSA_[A-Z_]+)|ZG_API_KEY)[\"']", f.read_text()))
-    # set by the Claude Code plugin / not a variable / read only by the hook worker for OpenCode
-    read -= {"MSA_MEMORY_PLUGIN_KEY", "MSA_CLEAR_MEMORY", "MSA_MEMORY_OPENCODE_BIN"}
+    for f in (root / "src" / "zgm_memory").glob("*.py"):
+        read |= set(re.findall(r"[\"']((?:ZGM_[A-Z_]+)|ZG_API_KEY)[\"']", f.read_text()))
+    # set by the Claude Code plugin / the prefix itself / read only by the hook worker for OpenCode
+    read -= {"ZGM_MEMORY_PLUGIN_KEY", "ZGM_MEMORY_", "ZGM_MEMORY_OPENCODE_BIN"}
     assert read <= passed, sorted(read - passed)
 
 
@@ -220,10 +220,10 @@ def test_cursor_configs_use_one_documented_interpolation_form():
 
     root = Path(__file__).resolve().parents[1]
     plugin = json.loads((root / "integrations" / "cursor" / "mcp.json").read_text())
-    assert plugin["mcpServers"]["0gm-msa-memory"]["env"]["MSA_MEMORY_KEY"] == "${env:MSA_MEMORY_KEY}"
+    assert plugin["mcpServers"]["0gm-memory"]["env"]["ZGM_MEMORY_KEY"] == "${env:ZGM_MEMORY_KEY}"
     docs = (root / "README.md").read_text() + (root / "integrations" / "cursor" / "README.md").read_text()
-    links = re.findall(r"cursor-deeplink/mcp/install\?name=0gm-msa-memory&config=([A-Za-z0-9+/=]+)", docs)
+    links = re.findall(r"cursor-deeplink/mcp/install\?name=0gm-memory&config=([A-Za-z0-9+/=]+)", docs)
     assert len(links) >= 2
     for b in links:
-        assert json.loads(base64.b64decode(b))["env"]["MSA_MEMORY_KEY"] == "${env:MSA_MEMORY_KEY}"
-    assert "${MSA_MEMORY_KEY}" not in docs
+        assert json.loads(base64.b64decode(b))["env"]["ZGM_MEMORY_KEY"] == "${env:ZGM_MEMORY_KEY}"
+    assert "${ZGM_MEMORY_KEY}" not in docs

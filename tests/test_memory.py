@@ -8,10 +8,10 @@ import string
 
 import pytest
 
-from msa_memory.client import RouterError
-from msa_memory.config import parse_ignore
-from msa_memory.memory import DATE_MARK, Memory, MemoryError_
-from msa_memory.transcripts import Record
+from zgm_memory.client import RouterError
+from zgm_memory.config import parse_ignore
+from zgm_memory.memory import DATE_MARK, Memory, MemoryError_
+from zgm_memory.transcripts import Record
 
 from .conftest import FIXTURES, FakeTransport, answer, compacted, not_compacted
 
@@ -198,7 +198,7 @@ def leaky_transcript(tmp_path, s):
 
 def test_no_planted_secret_reaches_the_request_or_disk(settings, make_client, tmp_path):
     s = planted()
-    (tmp_path / ".msamemoryignore").write_text("Project Nightjar\n")
+    (tmp_path / ".0gmmemoryignore").write_text("Project Nightjar\n")
     path = leaky_transcript(tmp_path, s)
     sent: list[dict] = []
     tr = FakeTransport([(200, compacted(archived=40)), (200, compacted(archived=40))])
@@ -238,7 +238,7 @@ def test_second_pass_catches_secrets_already_in_the_buffer(settings, make_client
 
 
 def test_project_opt_out(settings, make_client, tmp_path):
-    (tmp_path / ".msamemoryignore").write_text("# no memory for this repo\n*\n")
+    (tmp_path / ".0gmmemoryignore").write_text("# no memory for this repo\n*\n")
     tr = FakeTransport()
     src = (
         (FIXTURES / "claude_session.jsonl")
@@ -253,7 +253,7 @@ def test_project_opt_out(settings, make_client, tmp_path):
 
 
 def test_global_disable(settings, make_client, monkeypatch):
-    monkeypatch.setenv("MSA_MEMORY_DISABLE", "1")
+    monkeypatch.setenv("ZGM_MEMORY_DISABLE", "1")
     tr = FakeTransport()
     m = mem(settings, tr, make_client)
     assert m.save_transcript(FIXTURES / "plain.jsonl").startswith("Skipped")

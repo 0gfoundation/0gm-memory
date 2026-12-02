@@ -1,4 +1,4 @@
-"""Command line: `0gm-msa-memory serve | save | ask | status | hook | forget`."""
+"""Command line: `0gm-memory serve | save | ask | status | hook | forget`."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from msa_memory import __version__, opencode
-from msa_memory.client import RouterError
-from msa_memory.config import ConfigError, Settings, disabled_globally, load_project_rules
-from msa_memory.memory import Memory, MemoryError_
-from msa_memory.transcripts import claude_sessions, codex_sessions
+from zgm_memory import __version__, opencode
+from zgm_memory.client import RouterError
+from zgm_memory.config import ConfigError, Settings, disabled_globally, load_project_rules
+from zgm_memory.memory import Memory, MemoryError_
+from zgm_memory.transcripts import claude_sessions, codex_sessions
 
 CLEAR_MARKER = "<<MSA_CLEAR_MEMORY>>"
 
@@ -28,7 +28,7 @@ def _memory(cwd: str | None = None) -> Memory:
 
 
 def cmd_serve(_: argparse.Namespace) -> int:
-    from msa_memory.mcp_server import Server
+    from zgm_memory.mcp_server import Server
 
     def ask(a: dict) -> str:
         return _memory().ask(str(a.get("query", ""))).render()
@@ -89,7 +89,7 @@ def cmd_save(a: argparse.Namespace) -> int:
         )
         return 1
     if disabled_globally():
-        print("Skipped: MSA_MEMORY_DISABLE=1.")
+        print("Skipped: ZGM_MEMORY_DISABLE=1.")
         return 0
     mem = _memory(cwd)
     rules = load_project_rules(cwd) if a.cwd else None
@@ -107,7 +107,7 @@ def cmd_save(a: argparse.Namespace) -> int:
             print(f"opencode session {ref.id}: {e}", file=sys.stderr)
             bad += 1
     if mem.flush_failed:
-        print("0gm-msa-memory: saving to wallet memory failed; the buffer was kept.", file=sys.stderr)
+        print("0gm-memory: saving to wallet memory failed; the buffer was kept.", file=sys.stderr)
         return 3
     return 1 if bad else 0
 
@@ -118,7 +118,7 @@ def cmd_ask(a: argparse.Namespace) -> int:
 
 
 def cmd_status(a: argparse.Namespace) -> int:
-    from msa_memory.hook import log_path
+    from zgm_memory.hook import log_path
 
     mem = _memory()
     if a.json:
@@ -133,7 +133,7 @@ def cmd_status(a: argparse.Namespace) -> int:
 
 def cmd_hook(a: argparse.Namespace) -> int:
     """Agent hook. Reads the hook JSON on stdin, logs it and starts a detached worker; always exits 0."""
-    from msa_memory.hook import run
+    from zgm_memory.hook import run
 
     return run(wait=a.wait)
 
@@ -216,7 +216,7 @@ def cmd_forget(a: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="0gm-msa-memory",
+        prog="0gm-memory",
         description="Long-term memory for coding agents in 0GM-2.0's in-model memory (0GM-CMSA). Run without a command to serve MCP.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -275,10 +275,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return fn(args)
     except (ConfigError, MemoryError_) as e:
-        print(f"0gm-msa-memory: {e}", file=sys.stderr)
+        print(f"0gm-memory: {e}", file=sys.stderr)
         return 2
     except RouterError as e:
-        print(f"0gm-msa-memory: request failed: {e}", file=sys.stderr)
+        print(f"0gm-memory: request failed: {e}", file=sys.stderr)
         return 3
     except KeyboardInterrupt:
         return 130

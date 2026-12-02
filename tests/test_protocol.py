@@ -9,8 +9,8 @@ import subprocess
 import sys
 import time
 
-from msa_memory import __version__
-from msa_memory.mcp_server import TOOLS, Server
+from zgm_memory import __version__
+from zgm_memory.mcp_server import TOOLS, Server
 
 
 def run(lines, handlers=None):
@@ -37,7 +37,7 @@ def test_initialize_echoes_supported_version():
     assert r["id"] == 1
     assert r["result"]["protocolVersion"] == "2025-06-18"
     assert r["result"]["serverInfo"] == {
-        "name": "0gm-msa-memory",
+        "name": "0gm-memory",
         "title": "0GM-CMSA memory",
         "version": __version__,
     }
@@ -140,7 +140,7 @@ def test_tool_descriptions_are_the_published_ones():
 
 def _spawn(env):
     return subprocess.Popen(
-        [sys.executable, "-m", "msa_memory", "serve"],
+        [sys.executable, "-m", "zgm_memory", "serve"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -151,7 +151,9 @@ def _spawn(env):
 
 def test_subprocess_lists_tools_without_a_key(tmp_path):
     env = {
-        k: v for k, v in os.environ.items() if k not in ("MSA_MEMORY_KEY", "ZG_API_KEY", "MSA_KEY_SERVICE")
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("ZGM_MEMORY_KEY", "ZG_API_KEY", "ZGM_MEMORY_KEY_SERVICE")
     }
     p = _spawn(env)
     reqs = [INIT, {"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
@@ -160,7 +162,7 @@ def test_subprocess_lists_tools_without_a_key(tmp_path):
     rs = {r["id"]: r for r in map(json.loads, out.splitlines())}
     assert len(rs[2]["result"]["tools"]) == 3
     assert rs[3]["result"]["isError"] is True
-    assert "MSA_MEMORY_KEY" in rs[3]["result"]["content"][0]["text"]
+    assert "ZGM_MEMORY_KEY" in rs[3]["result"]["content"][0]["text"]
 
 
 def test_subprocess_save_and_ask_through_fake_router(fake_router, tmp_path):

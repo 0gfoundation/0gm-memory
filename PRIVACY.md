@@ -1,13 +1,13 @@
 # Privacy
 
-What 0gm-msa-memory reads, stores, sends and keeps, and how to remove it.
+What 0gm-memory reads, stores, sends and keeps, and how to remove it.
 
 ## What it reads
 - Transcript files you or a hook point it at: Claude Code session JSONL (`~/.claude/projects/...`), Codex rollouts
   (`~/.codex/sessions/...`) or plain JSONL. With `save --claude` or `save --codex` it lists those folders to find the
   current project's sessions.
-- `.msamemoryignore` in the project folder or its parents.
-- The key from the environment, or the macOS keychain item you name in `MSA_KEY_SERVICE`.
+- `.0gmmemoryignore` in the project folder or its parents.
+- The key from the environment, or the macOS keychain item you name in `ZGM_MEMORY_KEY_SERVICE`.
 
 ## What is kept from a transcript
 Kept: user and assistant message text, a one-line summary of each tool call (up to 400 characters), and tool results
@@ -24,7 +24,7 @@ scanned and these are replaced with `[REDACTED:<kind>]`: private key blocks; Ope
 Slack, Google, Stripe, Hugging Face, npm and PyPI tokens; JWTs; `0x` + 64 hex (EVM private keys, and transaction hashes
 with them); bearer tokens; passwords in URLs; values assigned to names like `PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`,
 `PRIVATE_KEY`, `MNEMONIC` in `.env`, shell, YAML, JSON and TOML forms; long random-looking strings; and your own
-literals and patterns from `.msamemoryignore`. Your `ask_memory` queries are redacted the same way.
+literals and patterns from `.0gmmemoryignore`. Your `ask_memory` queries are redacted the same way.
 
 ## What is sent, and where
 To `https://router-api.0g.ai/v1/chat/completions` (0G's router), authenticated with your key:
@@ -36,8 +36,8 @@ The server stores saved messages in your wallet's in-model memory. 0G's handling
 0G's own terms at pc.0g.ai. This package sends nothing anywhere else: no telemetry, no analytics, no update checks.
 
 ## What is stored on your machine
-In `MSA_MEMORY_HOME` (default: `~/Library/Application Support/0gm-msa-memory` on macOS,
-`~/.local/share/0gm-msa-memory` on Linux, `%LOCALAPPDATA%\0gm-msa-memory` on Windows), one folder per wallet, named by
+In `ZGM_MEMORY_HOME` (default: `~/Library/Application Support/0gm-memory` on macOS,
+`~/.local/share/0gm-memory` on Linux, `%LOCALAPPDATA%\0gm-memory` on Windows), one folder per wallet, named by
 the first 12 hex characters of a SHA-256 of the key:
 
 | File | Contents | Kept until |
@@ -54,8 +54,8 @@ Saved memories stay in the wallet until the wallet is cleared. There is no expir
 delete.
 
 ## How to wipe
-- Stop saving: `MSA_MEMORY_DISABLE=1`, or `*` in the project's `.msamemoryignore`, or remove the hooks.
-- This machine: `0gm-msa-memory forget --local` (or delete the wallet's folder above).
-- The wallet on the server: `0gm-msa-memory forget --wallet`, which asks you to repeat the wallet id and then sends
+- Stop saving: `ZGM_MEMORY_DISABLE=1`, or `*` in the project's `.0gmmemoryignore`, or remove the hooks.
+- This machine: `0gm-memory forget --local` (or delete the wallet's folder above).
+- The wallet on the server: `0gm-memory forget --wallet`, which asks you to repeat the wallet id and then sends
   0GM-2.0's clear command. This deletes **every** memory in the wallet, from every project and machine that uses it, and
   cannot be undone.

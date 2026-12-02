@@ -6,10 +6,10 @@ Add to `cline_mcp_settings.json` (Cline, MCP Servers, Configure):
 ```json
 {
   "mcpServers": {
-    "0gm-msa-memory": {
+    "0gm-memory": {
       "command": "uvx",
-      "args": ["0gm-msa-memory", "serve"],
-      "env": { "MSA_MEMORY_KEY": "<key from pc.0g.ai>" },
+      "args": ["0gm-memory", "serve"],
+      "env": { "ZGM_MEMORY_KEY": "<key from pc.0g.ai>" },
       "timeout": 300
     }
   }

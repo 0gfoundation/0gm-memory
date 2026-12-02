@@ -110,11 +110,13 @@ def list_sessions(cwd: str, *, since: str | None = None, session: str | None = N
 
 
 def _opencode_bin() -> str:
-    exe = os.environ.get("MSA_MEMORY_OPENCODE_BIN") or shutil.which("opencode")
+    from zgm_memory.config import env
+
+    exe = env("ZGM_MEMORY_OPENCODE_BIN") or shutil.which("opencode")
     if not exe:
         raise OpenCodeError(
             "OpenCode's database was not found and the opencode command is not on PATH "
-            "(set OPENCODE_DB or MSA_MEMORY_OPENCODE_BIN)"
+            "(set OPENCODE_DB or ZGM_MEMORY_OPENCODE_BIN)"
         )
     return exe
 

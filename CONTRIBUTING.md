@@ -5,8 +5,8 @@ Thanks for helping. Bug reports, transcript formats we do not read yet, and reda
 ## Set up
 
 ```sh
-git clone https://github.com/0gfoundation/0gm-msa-memory
-cd 0gm-msa-memory
+git clone https://github.com/0gfoundation/0gm-memory
+cd 0gm-memory
 uv run --extra dev pytest        # creates .venv and runs the unit tests
 ```
 
@@ -22,14 +22,14 @@ uv run --extra dev pytest        # creates .venv and runs the unit tests
 Only against a wallet you can throw away, and never in CI:
 
 ```sh
-MSA_MEMORY_LIVE=1 MSA_MEMORY_LIVE_KEY=... uv run --extra dev pytest -m live   # one question
-MSA_MEMORY_KEY=... uv run python scripts/live_e2e.py all --out e2e-results    # full check, under $0.50
+ZGM_MEMORY_LIVE=1 ZGM_MEMORY_LIVE_KEY=... uv run --extra dev pytest -m live   # one question
+ZGM_MEMORY_KEY=... uv run python scripts/live_e2e.py all --out e2e-results    # full check, under $0.50
 ```
 
 Never paste a real key, transcript or `e2e-results/` output containing private data into an issue.
 
 ## New transcript formats
-Add a small, invented fixture under `tests/fixtures/`, a reader in `src/msa_memory/transcripts.py`, and detection in
+Add a small, invented fixture under `tests/fixtures/`, a reader in `src/zgm_memory/transcripts.py`, and detection in
 `detect_format`. Keep tool results clipped and sensitive-file output dropped.
 
 ## Style

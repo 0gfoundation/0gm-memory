@@ -41,7 +41,7 @@ jobs:
       - run: uv run --extra dev pytest -q
         env:
           # Live tests never run in CI: no key is configured and these must stay unset.
-          MSA_MEMORY_LIVE: "0"
+          ZGM_MEMORY_LIVE: "0"
 
   build:
     runs-on: ubuntu-latest
@@ -50,4 +50,6 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv build
       - name: Run the built wheel as uvx would
+        run: uvx --from dist/*.whl 0gm-memory --version
+      - name: The deprecated 0gm-msa-memory command still runs
         run: uvx --from dist/*.whl 0gm-msa-memory --version

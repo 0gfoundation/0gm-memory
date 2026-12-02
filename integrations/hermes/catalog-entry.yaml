@@ -1,13 +1,13 @@
-# Draft for NousResearch/hermes-agent plugin-catalog/0gm-msa-memory.yaml. Not submitted.
+# Draft for NousResearch/hermes-agent plugin-catalog/0gm-memory.yaml. Not submitted.
 # Replace sha with the reviewed 40-character commit once the repository is public.
-name: 0gm-msa-memory
+name: 0gm-memory
 title: 0GM-CMSA Memory
-repo: https://github.com/0gfoundation/0gm-msa-memory
+repo: https://github.com/0gfoundation/0gm-memory
 sha: 0000000000000000000000000000000000000000
 subdir: integrations/hermes
 version: "0.1.0"
 description: >-
-  Long-term memory in a 0G wallet's in-model memory, with an msa_ask_memory tool that returns dated, verbatim quotes
+  Long-term memory in a 0G wallet's in-model memory, with an zgm_ask_memory tool that returns dated, verbatim quotes
   of past messages. Disclosure: user and assistant turn text, after on-device secret redaction, and each recall query
   are sent to the 0G router (router-api.0g.ai). Stores an unsent buffer, a log without message text and one-way text
   hashes under the active Hermes home. No telemetry, self-updater or daemon.
@@ -15,13 +15,13 @@ maintainer: 0gfoundation
 tier: community
 category: memory
 requires_hermes: ">=0.21.6"
-docs_url: https://github.com/0gfoundation/0gm-msa-memory/blob/main/integrations/hermes/README.md
+docs_url: https://github.com/0gfoundation/0gm-memory/blob/main/integrations/hermes/README.md
 capabilities:
   provides_tools: []
   provides_hooks: []
   provides_middleware: []
   requires_env:
-    - MSA_MEMORY_KEY
+    - ZGM_MEMORY_KEY
 known_issues:
   - Saving needs about 70K tokens of conversation before the first write; until then turns stay in the local buffer.
   - A wallet holds 64 saves (about 4.5M tokens at the default size); use one wallet per profile.

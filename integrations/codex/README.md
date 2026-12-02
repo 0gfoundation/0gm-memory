@@ -4,11 +4,11 @@
 Add [`config.toml`](config.toml) to `~/.codex/config.toml`, or run:
 
 ```sh
-codex mcp add 0gm-msa-memory --env MSA_MEMORY_KEY="$MSA_MEMORY_KEY" -- uvx 0gm-msa-memory serve
+codex mcp add 0gm-memory --env ZGM_MEMORY_KEY="$ZGM_MEMORY_KEY" -- uvx 0gm-memory serve
 ```
 
 Codex starts MCP servers with only the variables you name, so the snippet's `env_vars` lists every setting the package
-reads (`MSA_MEMORY_HOME`, `MSA_MEMORY_DISABLE`, timeouts, ...). With `codex mcp add`, pass any you use with more
+reads (`ZGM_MEMORY_HOME`, `ZGM_MEMORY_DISABLE`, timeouts, ...). With `codex mcp add`, pass any you use with more
 `--env` flags; otherwise the server and the hooks (which see your whole environment) can disagree, for example on
 where local state lives.
 
@@ -19,11 +19,11 @@ Merge [`hooks.json`](hooks.json) into `~/.codex/hooks.json` (or `.codex/hooks.js
 command once so the hook starts fast (Codex gives `SessionEnd` hooks at most 3 s; a first `uvx` run can take longer):
 
 ```sh
-uv tool install ./0gm-msa-memory   # from a clone, until the PyPI release; or: pipx install ./0gm-msa-memory
-uv tool install 0gm-msa-memory     # at release
+uv tool install ./0gm-memory   # from a clone, until the PyPI release; or: pipx install ./0gm-memory
+uv tool install 0gm-memory     # at release
 ```
 
-The hook tries `0gm-msa-memory`, then `uvx 0gm-msa-memory` (in the background, so a first `uvx` build cannot overrun
+The hook tries `0gm-memory`, then `uvx 0gm-memory` (in the background, so a first `uvx` build cannot overrun
 the 3 s), and fails with a message saying what to install if neither
 is found. It records the transcript path and starts a detached save, so Codex is not held up. If Codex sends no
 `transcript_path`, the worker saves the newest rollout under `~/.codex/sessions` whose working directory is the project.
@@ -33,7 +33,7 @@ Codex runs a hook only after you trust it, and it **skips untrusted hooks silent
 headless sessions are not saved until the hooks are trusted. Trust is tied to the hook's file, position and a hash of
 its command, so trust again after `hooks.json` changes. Three ways:
 
-1. **Interactive:** start `codex` in the project and trust the two `0gm-msa-memory` hooks in the hooks browser
+1. **Interactive:** start `codex` in the project and trust the two `0gm-memory` hooks in the hooks browser
    (review, or trust all). Codex writes the result to `config.toml`.
 2. **In config:** Codex stores trust as one table per hook. The key and hash come from Codex itself:
 
@@ -57,7 +57,7 @@ its command, so trust again after `hooks.json` changes. Three ways:
 To save past sessions, or if you prefer not to use hooks, run this from the project folder:
 
 ```sh
-0gm-msa-memory save --codex
+0gm-memory save --codex
 ```
 
 It reads every rollout whose working directory is this folder (or below it). Records already buffered or saved are

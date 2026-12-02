@@ -1,10 +1,10 @@
 {
-  "name": "0gm-msa-memory",
+  "name": "0gm-memory",
   "owner": { "name": "0G Foundation" },
   "metadata": { "description": "Long-term memory for coding agents in 0GM-2.0's in-model memory (0GM-CMSA)." },
   "plugins": [
     {
-      "name": "0gm-msa-memory",
+      "name": "0gm-memory",
       "source": "./integrations/cursor",
       "description": "Ask 0GM-CMSA memory for dated, verbatim quotes of past sessions."
     }

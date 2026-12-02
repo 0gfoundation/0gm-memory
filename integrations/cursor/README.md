@@ -3,9 +3,9 @@
 ## One-click install
 You need [uv](https://docs.astral.sh/uv/) for `uvx`.
 
-[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-msa-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbXNhLW1lbW9yeSIsInNlcnZlIl0sImVudiI6eyJNU0FfTUVNT1JZX0tFWSI6IiR7ZW52Ok1TQV9NRU1PUllfS0VZfSJ9fQ==)
-then set `MSA_MEMORY_KEY` in the environment Cursor starts from (shell profile or system environment). The
-config reads it with `${env:MSA_MEMORY_KEY}`, the interpolation form Cursor documents for `mcp.json`.
+[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbWVtb3J5Iiwic2VydmUiXSwiZW52Ijp7IlpHTV9NRU1PUllfS0VZIjoiJHtlbnY6WkdNX01FTU9SWV9LRVl9In19)
+then set `ZGM_MEMORY_KEY` in the environment Cursor starts from (shell profile or system environment). The
+config reads it with `${env:ZGM_MEMORY_KEY}`, the interpolation form Cursor documents for `mcp.json`.
 
 ## Manual
 Add to `.cursor/mcp.json` in the project (a wallet per project) or `~/.cursor/mcp.json`:
@@ -13,10 +13,10 @@ Add to `.cursor/mcp.json` in the project (a wallet per project) or `~/.cursor/mc
 ```json
 {
   "mcpServers": {
-    "0gm-msa-memory": {
+    "0gm-memory": {
       "command": "uvx",
-      "args": ["0gm-msa-memory", "serve"],
-      "env": { "MSA_MEMORY_KEY": "${env:MSA_MEMORY_KEY}" }
+      "args": ["0gm-memory", "serve"],
+      "env": { "ZGM_MEMORY_KEY": "${env:ZGM_MEMORY_KEY}" }
     }
   }
 }
@@ -24,7 +24,7 @@ Add to `.cursor/mcp.json` in the project (a wallet per project) or `~/.cursor/mc
 
 ## Plugin
 This folder is a Cursor plugin (`.cursor-plugin/plugin.json` + `mcp.json`), listed by the repository's
-`.cursor-plugin/marketplace.json`. Its `mcp.json` uses the same `${env:MSA_MEMORY_KEY}`, so set the variable in the
+`.cursor-plugin/marketplace.json`. Its `mcp.json` uses the same `${env:ZGM_MEMORY_KEY}`, so set the variable in the
 environment Cursor starts from. (Not yet tested in Cursor: whether the plugin install offers a settings screen.)
 
 ## Saving sessions

@@ -7,7 +7,7 @@ import string
 
 import pytest
 
-from msa_memory.redact import Redactor, redact, sensitive_name
+from zgm_memory.redact import Redactor, redact, sensitive_name
 
 rng = random.Random(7)
 
@@ -100,7 +100,7 @@ def test_high_entropy_string():
         "password = get_password()",
         "token = os.environ['TOKEN']",
         "API_KEY=${API_KEY}",
-        "src/msa_memory/transcripts/claude_code_session_reader.py",
+        "src/zgm_memory/transcripts/claude_code_session_reader.py",
         "test_reconcile_manifest_batch_handles_two_workers_at_once",
         "def reconcile_manifest_batch(batch_cursor, *, limit=100):",
     ],
