@@ -50,8 +50,8 @@ the first 12 hex characters of a SHA-256 of the key:
 Folders are created with owner-only permissions on macOS and Linux. The key itself is never written to disk.
 
 ## Retention on the server
-Saved memories stay in the wallet until the wallet is cleared. There is no expiry and no per-session or per-fact
-delete.
+Saved memories expire after 30 days without use, under 0GM-2.0's memory pricing on 0G Private Computer. Until then
+they stay in the wallet until the wallet is cleared. There is no per-session or per-fact delete.
 
 ## How to wipe
 - Stop saving: `ZGM_MEMORY_DISABLE=1`, or `*` in the project's `.0gmmemoryignore`, or remove the hooks.
