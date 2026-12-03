@@ -5,6 +5,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Docs: memories expire after 30 days without use, matching 0GM-2.0's memory pricing (PRIVACY.md previously said
+  there was no expiry).
+- Docs: wallet capacity is stated as up to 120M tokens of memory; the 64-save figure from preview testing is no
+  longer described as a limit.
+
 Fixes from real-agent tests in Claude Code, Codex, OpenCode and Hermes (24 Nov 2026).
 
 ### Added

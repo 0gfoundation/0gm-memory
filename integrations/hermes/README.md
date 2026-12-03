@@ -42,8 +42,8 @@ shows the provider as unavailable with that reason.
 - Credentials: `ZGM_MEMORY_KEY` through Hermes's secret scope only.
 
 ## Limits
-See the main [README](../../README.md#limits): saving needs 65,536 tokens per call, a wallet takes 64 saves, there is
-no per-fact delete, and recall is not complete.
+See the main [README](../../README.md#limits): saving needs 65,536 tokens per call, a wallet holds up to 120M tokens
+of memory, memories expire after 30 days without use, there is no per-fact delete, and recall is not complete.
 
 ## Upgrading from 0gm-msa-memory
 

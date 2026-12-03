@@ -252,7 +252,7 @@ backoff.
 | `ZG_API_KEY` | | Used if nothing above is set |
 | `ZGM_MEMORY_DISABLE` | | `1` turns everything off: nothing is read or sent |
 | `ZGM_MEMORY_HOME` | platform data folder | Local state: `~/Library/Application Support/0gm-memory`, `~/.local/share/0gm-memory` or `%LOCALAPPDATA%\0gm-memory` |
-| `ZGM_MEMORY_FLUSH_TOKENS` | `70000` | Estimated tokens per save. Larger saves use fewer of the 64 memories |
+| `ZGM_MEMORY_FLUSH_TOKENS` | `70000` | Estimated tokens per save. Larger saves mean fewer, bigger saves |
 | `ZGM_MEMORY_ASK_TIMEOUT`, `ZGM_MEMORY_SAVE_TIMEOUT` | `300`, `600` | Seconds per call |
 | `ZGM_MEMORY_MAX_RETRIES` | `4` | Retries on 429 and 5xx, with backoff |
 | `ZGM_MEMORY_TOOL_RESULT_CHARS` | `1500` | How much of each tool result is kept |
@@ -353,8 +353,9 @@ been spent from its state folder (Hermes keeps its own folder, so it reports its
 
 - **A save needs about 70K tokens.** The most recent sessions wait in the local buffer until there is enough;
   `ask_memory` still finds them there.
-- **64 saves per wallet** through this write path, about 4.5M tokens of sessions at the default size. Raise
-  `ZGM_MEMORY_FLUSH_TOKENS` to fit more. A full wallet answers `429 "Automatic session quota reached"`.
+- **Up to 120M tokens of memory per wallet.** If a save is ever refused with `429 "Automatic session quota reached"`,
+  raise `ZGM_MEMORY_FLUSH_TOKENS` so each save carries more, and open an issue.
+- **Memories expire after 30 days without use**, under 0GM-2.0's memory pricing. See [PRIVACY.md](PRIVACY.md).
 - **Slow on big wallets.** Seconds on a small wallet; 55 to 101 s per lookup on wallets of 1M to 12M tokens.
 - **Recall is not complete.** Ask one specific question per call: a lookup that bundled five questions missed a fact
   that a specific question then found.
