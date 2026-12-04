@@ -71,7 +71,7 @@ def test_flush_sends_window_and_drops_archived(settings, make_client):
     out = m.add_records("s1", records(12, size=800))
     assert "Saved 9 of" in out
     body = tr.requests[0]
-    assert body["model"] == "0gm-msa-1.1-35b"
+    assert body["model"] == "0gm-2.0"
     assert body["messages"][-1] == {"role": "user", "content": "Reply with: OK"}
     assert body["messages"][-2]["role"] == "assistant"  # window ends on an assistant turn
     assert body["messages"][0]["role"] == "user"

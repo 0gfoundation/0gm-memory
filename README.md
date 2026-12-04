@@ -243,6 +243,15 @@ Exit codes: 0 ok, 1 bad input, 2 configuration (for example no key), 3 the route
 and sends it again next time). With no network a call fails at once; rate limits and server errors are retried with
 backoff.
 
+## Recommended project rule
+
+Agents call `ask_memory` when you mention past work, but not by themselves before a routine change such as "move the
+port back to 8080". To make them check first, add this line to the project's `CLAUDE.md` or `AGENTS.md`:
+
+```text
+Before changing configuration, dependencies or an earlier decision, call ask_memory to check for a past decision; if it conflicts, stop and ask the user before changing it.
+```
+
 ## Configuration
 
 | Variable | Default | What it does |
@@ -260,10 +269,7 @@ backoff.
 | `OPENCODE_DB` | `$XDG_DATA_HOME/opencode/opencode.db` | OpenCode's database, read by `save --opencode` and the plugin |
 | `ZGM_MEMORY_OPENCODE_BIN` | `opencode` | OpenCode command, used only if its database cannot be read |
 | `ZGM_MEMORY_BASE_URL` | `https://router-api.0g.ai/v1` | Router |
-| `ZGM_MEMORY_MODEL` | `0gm-msa-1.1-35b` | Model id (see the note below) |
-
-Uses the 0GM-2.0 preview model id `0gm-msa-1.1-35b` until the 0GM-2.0 id is live on 0G Private Computer. Set
-`ZGM_MEMORY_MODEL` to use another id; the default is one constant (`DEFAULT_MODEL` in `src/zgm_memory/config.py`).
+| `ZGM_MEMORY_MODEL` | `0gm-2.0` | Model id; the default is one constant (`DEFAULT_MODEL` in `src/zgm_memory/config.py`) |
 
 The key is read in this order: `ZGM_MEMORY_KEY`, `ZGM_MEMORY_KEY_SERVICE`, a key entered in plugin settings,
 `ZG_API_KEY`. It is only sent in the `Authorization` header and never logged; local state is filed under a one-way hash

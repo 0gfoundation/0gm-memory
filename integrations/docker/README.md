@@ -26,3 +26,8 @@ As an MCP server entry:
   local install are simpler.
 - [`server.yaml`](server.yaml) and [`tools.json`](tools.json) are drafts for the Docker MCP catalog
   (github.com/docker/mcp-registry). The catalog builds the image from the `Dockerfile` at the repository root.
+
+## Recommended project rule
+
+Add the line from the main README's [Recommended project rule](../../README.md#recommended-project-rule) to this project's agent instructions (`CLAUDE.md` or `AGENTS.md`) so the agent checks
+memory before changing configuration, dependencies or an earlier decision.

@@ -6,6 +6,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- The default model id is now `0gm-2.0` (0GM-2.0 is live on 0G Private Computer), replacing the preview id
+  `0gm-msa-1.1-35b`. `ZGM_MEMORY_MODEL` still overrides it. In testing, memories saved
+  under the preview id were not returned under `0gm-2.0`.
+- Docs: a recommended project rule for `CLAUDE.md` / `AGENTS.md` (check `ask_memory` before changing configuration,
+  dependencies or an earlier decision; stop and ask on a conflict), linked from each integration README.
+- Docs: PRIVACY.md states that requests carry `User-Agent: 0gm-memory/<version>`.
 - Docs: memories expire after 30 days without use, matching 0GM-2.0's memory pricing (PRIVACY.md previously said
   there was no expiry).
 - Docs: wallet capacity is stated as up to 120M tokens of memory; the 64-save figure from preview testing is no

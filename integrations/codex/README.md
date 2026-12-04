@@ -66,3 +66,8 @@ skipped, so running it again is safe.
 ## Codex directory listing
 The public Codex plugin directory needs servers that sign in with OAuth. This server authenticates with an API key in
 the environment, so it is not listed there yet; install it with the snippet above.
+
+## Recommended project rule
+
+Add the line from the main README's [Recommended project rule](../../README.md#recommended-project-rule) to this project's `AGENTS.md` so the agent checks
+memory before changing configuration, dependencies or an earlier decision.

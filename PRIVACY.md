@@ -33,7 +33,7 @@ To `https://router-api.0g.ai/v1/chat/completions` (0G's router), authenticated w
 - **On ask:** your redacted question inside a fixed instruction to quote matching messages.
 
 The server stores saved messages in your wallet's in-model memory. 0G's handling of data on its servers is covered by
-0G's own terms at pc.0g.ai. This package sends nothing anywhere else: no telemetry, no analytics, no update checks.
+0G's own terms at pc.0g.ai. Every request carries `User-Agent: 0gm-memory/<version>`. This package sends nothing anywhere else: no telemetry, no analytics, no update checks.
 
 ## What is stored on your machine
 In `ZGM_MEMORY_HOME` (default: `~/Library/Application Support/0gm-memory` on macOS,
