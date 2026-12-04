@@ -225,7 +225,7 @@ that only restate memory, are never saved back, so old answers do not echo into 
 
 | MCP tool | What it does | Cost and time |
 |---|---|---|
-| `ask_memory(query)` | Returns verbatim quotes of the relevant past messages with their session dates, or `NO RELEVANT MESSAGES`. It does not answer; the agent reasons over the quotes | $0.003 to $0.03 a call. Seconds on a small wallet, up to about 100 s on one of millions of tokens |
+| `ask_memory(query)` | Returns verbatim quotes of the relevant past messages with their session dates, or `NO RELEVANT MESSAGES`. It does not answer; the agent reasons over the quotes | A few cents a call (about $0.07 measured on 0GM-2.0). Seconds on a small wallet, up to about 100 s on one of millions of tokens |
 | `save_session(transcript_path)` | Redacts and buffers a transcript; saves to the wallet once the buffer is big enough. Re-saving adds only new messages | Free while buffering; see [Cost](#cost) |
 | `memory_status()` | What is buffered and saved, memories used of 64, last save, spend | Free, no network |
 
@@ -242,6 +242,15 @@ that only restate memory, are never saved back, so old answers do not echo into 
 Exit codes: 0 ok, 1 bad input, 2 configuration (for example no key), 3 the router call failed (`save` keeps the buffer
 and sends it again next time). With no network a call fails at once; rate limits and server errors are retried with
 backoff.
+
+## Recommended project rule
+
+Agents call `ask_memory` when you mention past work, but not by themselves before a routine change such as "move the
+port back to 8080". To make them check first, add this line to the project's `CLAUDE.md` or `AGENTS.md`:
+
+```text
+Before changing configuration, dependencies or an earlier decision, call ask_memory to check for a past decision; if it conflicts, stop and ask the user before changing it.
+```
 
 ## Configuration
 
@@ -260,10 +269,7 @@ backoff.
 | `OPENCODE_DB` | `$XDG_DATA_HOME/opencode/opencode.db` | OpenCode's database, read by `save --opencode` and the plugin |
 | `ZGM_MEMORY_OPENCODE_BIN` | `opencode` | OpenCode command, used only if its database cannot be read |
 | `ZGM_MEMORY_BASE_URL` | `https://router-api.0g.ai/v1` | Router |
-| `ZGM_MEMORY_MODEL` | `0gm-msa-1.1-35b` | Model id (see the note below) |
-
-Uses the 0GM-2.0 preview model id `0gm-msa-1.1-35b` until the 0GM-2.0 id is live on 0G Private Computer. Set
-`ZGM_MEMORY_MODEL` to use another id; the default is one constant (`DEFAULT_MODEL` in `src/zgm_memory/config.py`).
+| `ZGM_MEMORY_MODEL` | `0gm-2.0` | Model id; the default is one constant (`DEFAULT_MODEL` in `src/zgm_memory/config.py`) |
 
 The key is read in this order: `ZGM_MEMORY_KEY`, `ZGM_MEMORY_KEY_SERVICE`, a key entered in plugin settings,
 `ZG_API_KEY`. It is only sent in the `Authorization` header and never logged; local state is filed under a one-way hash
@@ -339,14 +345,16 @@ Retention and how to wipe everything: [PRIVACY.md](PRIVACY.md).
 
 ## Cost
 
-Measured on 24 Nov 2026: a save (about 70K tokens of sessions) cost $0.25 to $0.31, and a question $0.003 to $0.03.
+Measured on 4 Dec 2026 with 0GM-2.0: a save (about 70K tokens of sessions) cost $0.28, and a question $0.07.
 
 | A typical week | Saves | Questions | About |
 |---|---|---|---|
-| Busy: 1M tokens of sessions | 14 | 30 | $4.40 |
-| Light: 300K tokens of sessions | 4 | 10 | $1.30 |
+| Busy: 1M tokens of sessions | 14 | 30 | $6 |
+| Light: 300K tokens of sessions | 4 | 10 | $2 |
 
-Pricing for memory writes may change before launch, and this section will be updated. `memory_status` shows what has
+0GM-2.0 pricing on 0G Private Computer: memory writes are $3.00 per million newly written tokens, including the first
+30 days of storage; stored memory renews at $3.00 per million tokens per 30 days, and using it resets the 30 days.
+Unused memory expires after 30 days. Check [pc.0g.ai](https://pc.0g.ai) for current prices. `memory_status` shows what has
 been spent from its state folder (Hermes keeps its own folder, so it reports its own share).
 
 ## Limits

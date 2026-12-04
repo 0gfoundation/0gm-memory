@@ -50,3 +50,8 @@ of memory, memories expire after 30 days without use, there is no per-fact delet
 The provider is now named `0gm-memory` (plugin folder `plugins/0gm-memory`, `memory.provider: 0gm-memory`) and its
 tools are `zgm_ask_memory` and `zgm_memory_status`. A key saved as `MSA_MEMORY_KEY` is still read, and on first start
 the old `$HERMES_HOME/0gm-msa-memory/` folder is copied to `$HERMES_HOME/0gm-memory/`; the old one is left as it was.
+
+## Recommended project rule
+
+Add the line from the main README's [Recommended project rule](../../README.md#recommended-project-rule) to this project's `AGENTS.md` so the agent checks
+memory before changing configuration, dependencies or an earlier decision.

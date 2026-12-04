@@ -60,3 +60,8 @@ and merge [`hooks/hooks.json`](hooks/hooks.json) into `.claude/settings.json` to
 - Answers can take over a minute on a large wallet. If calls are cut off, raise the tool timeout:
   `MCP_TOOL_TIMEOUT=300000 claude`.
 - Calls to this server's own tools, and answers that only restate memory, are not saved back into memory.
+
+## Recommended project rule
+
+Add the line from the main README's [Recommended project rule](../../README.md#recommended-project-rule) to this project's `CLAUDE.md` so the agent checks
+memory before changing configuration, dependencies or an earlier decision.

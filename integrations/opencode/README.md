@@ -65,3 +65,8 @@ path).
 Why this hook and not the `session.idle` event: `opencode run` stops its server as the session goes idle, so an event
 handler may not get to run. OpenCode waits for the hook. It is marked experimental in OpenCode's plugin API, so
 check it after OpenCode upgrades.
+
+## Recommended project rule
+
+Add the line from the main README's [Recommended project rule](../../README.md#recommended-project-rule) to this project's `AGENTS.md` so the agent checks
+memory before changing configuration, dependencies or an earlier decision.

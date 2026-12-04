@@ -16,8 +16,8 @@ APP = "0gm-memory"
 # Names used before the rename to 0gm-memory: still read, never written.
 LEGACY_APP = "0gm-msa-memory"
 DEFAULT_BASE_URL = "https://router-api.0g.ai/v1"
-# The 0GM-2.0 preview id, until the 0GM-2.0 id is live on 0G Private Computer. ZGM_MEMORY_MODEL overrides it.
-DEFAULT_MODEL = "0gm-msa-1.1-35b"
+# The 0GM-2.0 model id on 0G Private Computer. ZGM_MEMORY_MODEL overrides it.
+DEFAULT_MODEL = "0gm-2.0"
 # The server archives a plain multi-turn call once it passes this many tokens (msa.auto_compact.threshold_tokens).
 SERVER_THRESHOLD = 65_536
 # Each archive is one memory; a wallet holds this many before further saves get 429 "quota reached".

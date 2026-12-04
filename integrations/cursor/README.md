@@ -30,3 +30,8 @@ environment Cursor starts from. (Not yet tested in Cursor: whether the plugin in
 ## Saving sessions
 Cursor gets `ask_memory` and `memory_status`. Cursor's own chat history is not in a format this package reads yet, so
 sessions are not saved automatically. Sessions from Claude Code or Codex on the same project, with the same key, are.
+
+## Recommended project rule
+
+Add the line from the main README's [Recommended project rule](../../README.md#recommended-project-rule) to this project's `AGENTS.md` (or a rule in `.cursor/rules`) so the agent checks
+memory before changing configuration, dependencies or an earlier decision.
