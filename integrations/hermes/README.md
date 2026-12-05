@@ -14,10 +14,9 @@ Use a wallet that holds only this profile's memory: everything in a wallet can t
 
 ## The Python dependency
 The provider imports the `0gm-memory` package, declared in [`plugin.yaml`](plugin.yaml) as
-`python_dependencies: 0gm-memory>=0.1,<0.2`. Hermes's plugin manager is what installs declared dependencies into
-Hermes's environment, from PyPI, so the package must be published there before this plugin works from a plain
-`hermes plugins install`. Until then, or offline, install it into the Python that runs Hermes yourself (for example
-from a checkout: `<hermes python> -m pip install /path/to/0gm-memory`). If it is missing, `hermes memory status`
+`python_dependencies: 0gm-memory>=0.1,<0.2`. Hermes's plugin manager installs declared dependencies into Hermes's
+environment from PyPI. Offline, install it into the Python that runs Hermes yourself
+(`<hermes python> -m pip install 0gm-memory`). If it is missing, `hermes memory status`
 shows the provider as unavailable with that reason.
 
 ## What it does
