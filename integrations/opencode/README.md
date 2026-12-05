@@ -44,8 +44,7 @@ Copy [`plugins/0gm-memory.js`](plugins/0gm-memory.js) to `.opencode/plugins/` in
 `~/.config/opencode/plugins/` for all projects), and install the command once:
 
 ```sh
-uv tool install ./0gm-memory   # from a clone, until the PyPI release; or: pipx install ./0gm-memory
-uv tool install 0gm-memory     # at release
+uv tool install 0gm-memory     # or: pipx install 0gm-memory
 ```
 
 The plugin registers OpenCode's `experimental.idle` session hook, which runs when a session has finished its model

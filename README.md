@@ -83,15 +83,16 @@ Sessions saved from one agent can be asked about from any other agent on the sam
 
 ## Quick start
 
-Not yet released to PyPI, so install from source. You need Python 3.10 or later, [uv](https://docs.astral.sh/uv/)
-(or pipx) and an API key from [pc.0g.ai](https://pc.0g.ai) for a wallet that will hold only this project's memory.
+You need [uv](https://docs.astral.sh/uv/) (or pipx) and an API key from [pc.0g.ai](https://pc.0g.ai) for a wallet
+that will hold only this project's memory. uv fetches Python 3.10 or later if needed.
 
 ```sh
-git clone https://github.com/0gfoundation/0gm-memory
-uv tool install ./0gm-memory            # or: pipx install ./0gm-memory
+uv tool install 0gm-memory              # or: pipx install 0gm-memory
 export ZGM_MEMORY_KEY=<key from pc.0g.ai>
 0gm-memory status                        # free, no network: shows the wallet and an empty buffer
 ```
+
+Or run it without installing: `uvx 0gm-memory status`.
 
 Connect your agent. For Claude Code:
 
@@ -105,8 +106,8 @@ and merge [`integrations/claude-code/hooks/hooks.json`](https://github.com/0gfou
 
 ## Install per agent
 
-Each block assumes the command is installed as in the quick start. Lines marked *at release* work once the package is
-on PyPI; until then use the `0gm-memory` command shown.
+Each block assumes the command is installed as in the quick start. To run it without installing, use
+`uvx 0gm-memory` in place of `0gm-memory` (the save hooks are faster with the installed command).
 
 <details>
 <summary><b>Claude Code</b>: MCP server and save hooks</summary>
@@ -118,7 +119,7 @@ claude mcp add 0gm-memory -e ZGM_MEMORY_KEY="$ZGM_MEMORY_KEY" -- 0gm-memory serv
 Merge [`hooks/hooks.json`](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/claude-code/hooks/hooks.json) into `.claude/settings.json`. To keep the key
 per project, put `{ "env": { "ZGM_MEMORY_KEY": "<key>" } }` in `.claude/settings.local.json` (not committed).
 
-*At release:* the plugin installs both in one go: `/plugin marketplace add 0gfoundation/0gm-memory`, then
+Or install the plugin, which sets up both in one go: `/plugin marketplace add 0gfoundation/0gm-memory`, then
 `/plugin install 0gm-memory@0gm-memory`. Details, timeouts and safety nets:
 [integrations/claude-code](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/claude-code/README.md).
 </details>
@@ -158,8 +159,7 @@ hermes plugins install 0gfoundation/0gm-memory --subdir integrations/hermes
 hermes memory setup     # choose 0gm-memory, paste the key
 ```
 
-The provider imports the `0gm-memory` package, which Hermes installs from PyPI *at release*; until then install it
-from your clone into the Python that runs Hermes. See [integrations/hermes](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/hermes/README.md).
+The provider imports the `0gm-memory` package, which Hermes installs from PyPI as a declared dependency. See [integrations/hermes](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/hermes/README.md).
 </details>
 
 <details>
@@ -172,7 +172,7 @@ In `.cursor/mcp.json`:
   "env": { "ZGM_MEMORY_KEY": "${env:ZGM_MEMORY_KEY}" } } } }
 ```
 
-*At release:* the one-click [Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbWVtb3J5Iiwic2VydmUiXSwiZW52Ijp7IlpHTV9NRU1PUllfS0VZIjoiJHtlbnY6WkdNX01FTU9SWV9LRVl9In19)
+Or use the one-click [Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbWVtb3J5Iiwic2VydmUiXSwiZW52Ijp7IlpHTV9NRU1PUllfS0VZIjoiJHtlbnY6WkdNX01FTU9SWV9LRVl9In19)
 link and the Cursor plugin. Details: [integrations/cursor](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/cursor/README.md).
 </details>
 
@@ -195,7 +195,7 @@ In `cline_mcp_settings.json` (or ask Cline to install this repository; it follow
   "env": { "ZGM_MEMORY_KEY": "<key>" } } } }
 ```
 
-*At release:* `"command": "uvx", "args": ["0gm-memory", "serve"]` needs no install step. Docker:
+`"command": "uvx", "args": ["0gm-memory", "serve"]` needs no install step. Docker:
 [integrations/docker](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/docker/README.md).
 </details>
 
@@ -396,7 +396,10 @@ seconds, and runs only when the agent asks.
 
 ## Contributing
 
+From source:
+
 ```sh
+git clone https://github.com/0gfoundation/0gm-memory && cd 0gm-memory
 uv run --extra dev pytest          # unit tests, no network
 uv run --extra dev ruff check .
 ZGM_MEMORY_KEY=... uv run python scripts/live_e2e.py all --out e2e-results   # live, costs under $0.50
