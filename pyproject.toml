@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "0G Foundation" }]
-keywords = ["mcp", "memory", "claude-code", "codex", "cursor", "agents", "0g", "msa"]
+keywords = ["mcp", "memory", "long-term-memory", "llm", "claude-code", "codex", "cursor", "opencode", "agents", "0g", "msa"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
@@ -23,6 +23,7 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Software Development",
 ]
 # No runtime dependencies: the server, client and parsers use the standard library only.
@@ -37,6 +38,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.urls]
 Homepage = "https://github.com/0gfoundation/0gm-memory"
+Repository = "https://github.com/0gfoundation/0gm-memory"
 Issues = "https://github.com/0gfoundation/0gm-memory/issues"
 Changelog = "https://github.com/0gfoundation/0gm-memory/blob/main/CHANGELOG.md"
 
