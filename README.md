@@ -155,7 +155,7 @@ sessions, and run `0gm-memory save --opencode` once for past ones. Details:
 <summary><b>Hermes Agent</b>: memory provider</summary>
 
 ```sh
-hermes plugins install 0gfoundation/0gm-memory --subdir integrations/hermes
+hermes plugins install 0gfoundation/0gm-memory/integrations/hermes
 hermes memory setup     # choose 0gm-memory, paste the key
 ```
 

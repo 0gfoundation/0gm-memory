@@ -6,7 +6,7 @@ returns dated, verbatim quotes of the past messages relevant to a question.
 ## Install
 
 ```sh
-hermes plugins install 0gfoundation/0gm-memory --subdir integrations/hermes   # until it is in the catalog
+hermes plugins install 0gfoundation/0gm-memory/integrations/hermes   # until it is in the catalog
 hermes memory setup          # choose 0gm-memory, paste the key from https://pc.0g.ai
 ```
 

@@ -5,6 +5,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Hermes install command: `hermes plugins install 0gfoundation/0gm-memory/integrations/hermes`. The documented
+  `--subdir` flag does not exist in Hermes and the command failed.
+- `integrations/hermes/catalog-entry.yaml` now matches the entry prepared for the Hermes plugin catalog.
+
 ## [0.1.0] - 2026-12-05
 
 First public release, on PyPI as `0gm-memory`. Long-term memory for coding agents in 0GM-2.0's in-model memory
