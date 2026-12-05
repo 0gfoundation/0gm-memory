@@ -4,8 +4,8 @@
 (0GM-CMSA), and when it needs history it gets the exact past messages back, quoted word for word with their dates.
 
 [![CI](https://github.com/0gfoundation/0gm-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/0gfoundation/0gm-memory/actions/workflows/ci.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](pyproject.toml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/0gfoundation/0gm-memory/blob/main/LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://github.com/0gfoundation/0gm-memory/blob/main/pyproject.toml)
 
 Claude Code · Codex · OpenCode · Hermes Agent · Cursor · Cline · any MCP client
 
@@ -99,7 +99,7 @@ Connect your agent. For Claude Code:
 claude mcp add 0gm-memory -e ZGM_MEMORY_KEY="$ZGM_MEMORY_KEY" -- 0gm-memory serve
 ```
 
-and merge [`integrations/claude-code/hooks/hooks.json`](integrations/claude-code/hooks/hooks.json) into
+and merge [`integrations/claude-code/hooks/hooks.json`](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/claude-code/hooks/hooks.json) into
 `.claude/settings.json` so sessions are saved. Already have history? `0gm-memory save --claude` (or `--codex`,
 `--opencode`) saves this folder's past sessions. Then ask your agent about something you decided earlier.
 
@@ -115,12 +115,12 @@ on PyPI; until then use the `0gm-memory` command shown.
 claude mcp add 0gm-memory -e ZGM_MEMORY_KEY="$ZGM_MEMORY_KEY" -- 0gm-memory serve
 ```
 
-Merge [`hooks/hooks.json`](integrations/claude-code/hooks/hooks.json) into `.claude/settings.json`. To keep the key
+Merge [`hooks/hooks.json`](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/claude-code/hooks/hooks.json) into `.claude/settings.json`. To keep the key
 per project, put `{ "env": { "ZGM_MEMORY_KEY": "<key>" } }` in `.claude/settings.local.json` (not committed).
 
 *At release:* the plugin installs both in one go: `/plugin marketplace add 0gfoundation/0gm-memory`, then
 `/plugin install 0gm-memory@0gm-memory`. Details, timeouts and safety nets:
-[integrations/claude-code](integrations/claude-code/README.md).
+[integrations/claude-code](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/claude-code/README.md).
 </details>
 
 <details>
@@ -130,9 +130,9 @@ per project, put `{ "env": { "ZGM_MEMORY_KEY": "<key>" } }` in `.claude/settings
 codex mcp add 0gm-memory --env ZGM_MEMORY_KEY="$ZGM_MEMORY_KEY" -- 0gm-memory serve
 ```
 
-Merge [`hooks.json`](integrations/codex/hooks.json) into `~/.codex/hooks.json` and **trust the hooks**: Codex skips
+Merge [`hooks.json`](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/codex/hooks.json) into `~/.codex/hooks.json` and **trust the hooks**: Codex skips
 untrusted hooks silently, and `codex exec` never asks. How to trust them, and the `env_vars` list for
-`config.toml`: [integrations/codex](integrations/codex/README.md).
+`config.toml`: [integrations/codex](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/codex/README.md).
 </details>
 
 <details>
@@ -145,9 +145,9 @@ In the project's `opencode.json`:
   "environment": { "ZGM_MEMORY_KEY": "{env:ZGM_MEMORY_KEY}" }, "timeout": { "execution": 300000 } } } } }
 ```
 
-Copy [`plugins/0gm-memory.js`](integrations/opencode/plugins/0gm-memory.js) to `.opencode/plugins/` to save
+Copy [`plugins/0gm-memory.js`](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/opencode/plugins/0gm-memory.js) to `.opencode/plugins/` to save
 sessions, and run `0gm-memory save --opencode` once for past ones. Details:
-[integrations/opencode](integrations/opencode/README.md).
+[integrations/opencode](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/opencode/README.md).
 </details>
 
 <details>
@@ -159,7 +159,7 @@ hermes memory setup     # choose 0gm-memory, paste the key
 ```
 
 The provider imports the `0gm-memory` package, which Hermes installs from PyPI *at release*; until then install it
-from your clone into the Python that runs Hermes. See [integrations/hermes](integrations/hermes/README.md).
+from your clone into the Python that runs Hermes. See [integrations/hermes](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/hermes/README.md).
 </details>
 
 <details>
@@ -173,13 +173,13 @@ In `.cursor/mcp.json`:
 ```
 
 *At release:* the one-click [Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=0gm-memory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyIwZ20tbWVtb3J5Iiwic2VydmUiXSwiZW52Ijp7IlpHTV9NRU1PUllfS0VZIjoiJHtlbnY6WkdNX01FTU9SWV9LRVl9In19)
-link and the Cursor plugin. Details: [integrations/cursor](integrations/cursor/README.md).
+link and the Cursor plugin. Details: [integrations/cursor](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/cursor/README.md).
 </details>
 
 <details>
 <summary><b>Cline</b>: ask only</summary>
 
-In `cline_mcp_settings.json` (or ask Cline to install this repository; it follows [llms-install.md](llms-install.md)):
+In `cline_mcp_settings.json` (or ask Cline to install this repository; it follows [llms-install.md](https://github.com/0gfoundation/0gm-memory/blob/main/llms-install.md)):
 
 ```json
 { "mcpServers": { "0gm-memory": { "command": "0gm-memory", "args": ["serve"],
@@ -196,7 +196,7 @@ In `cline_mcp_settings.json` (or ask Cline to install this repository; it follow
 ```
 
 *At release:* `"command": "uvx", "args": ["0gm-memory", "serve"]` needs no install step. Docker:
-[integrations/docker](integrations/docker/README.md).
+[integrations/docker](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/docker/README.md).
 </details>
 
 ## How it works
@@ -331,7 +331,7 @@ come back as dated quotes.
   output of tool calls that touched `.env`, key or credential files.
 - **Redaction** runs on your machine before anything is buffered, and again on the exact request body: API keys and
   tokens in known formats, private keys, secret-looking assignments, passwords said in a sentence and random-looking
-  strings. It is a strong filter, not a guarantee; see [SECURITY.md](SECURITY.md).
+  strings. It is a strong filter, not a guarantee; see [SECURITY.md](https://github.com/0gfoundation/0gm-memory/blob/main/SECURITY.md).
 - **Opt out, or add rules**, per project with a `.0gmmemoryignore` file in the project or any parent folder:
 
   ```text
@@ -341,7 +341,7 @@ come back as dated quotes.
   path:legal/**    # and drop tool output for these files
   ```
 
-Retention and how to wipe everything: [PRIVACY.md](PRIVACY.md).
+Retention and how to wipe everything: [PRIVACY.md](https://github.com/0gfoundation/0gm-memory/blob/main/PRIVACY.md).
 
 ## Cost
 
@@ -363,7 +363,7 @@ been spent from its state folder (Hermes keeps its own folder, so it reports its
   `ask_memory` still finds them there.
 - **Up to 120M tokens of memory per wallet.** If a save is ever refused with `429 "Automatic session quota reached"`,
   raise `ZGM_MEMORY_FLUSH_TOKENS` so each save carries more, and open an issue.
-- **Memories expire after 30 days without use**, under 0GM-2.0's memory pricing. See [PRIVACY.md](PRIVACY.md).
+- **Memories expire after 30 days without use**, under 0GM-2.0's memory pricing. See [PRIVACY.md](https://github.com/0gfoundation/0gm-memory/blob/main/PRIVACY.md).
 - **Slow on big wallets.** Seconds on a small wallet; 55 to 101 s per lookup on wallets of 1M to 12M tokens.
 - **Recall is not complete.** Ask one specific question per call: a lookup that bundled five questions missed a fact
   that a specific question then found.
@@ -402,9 +402,9 @@ uv run --extra dev ruff check .
 ZGM_MEMORY_KEY=... uv run python scripts/live_e2e.py all --out e2e-results   # live, costs under $0.50
 ```
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[Code of Conduct](CODE_OF_CONDUCT.md). Security reports: [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome; see [CONTRIBUTING.md](https://github.com/0gfoundation/0gm-memory/blob/main/CONTRIBUTING.md) and the
+[Code of Conduct](https://github.com/0gfoundation/0gm-memory/blob/main/CODE_OF_CONDUCT.md). Security reports: [SECURITY.md](https://github.com/0gfoundation/0gm-memory/blob/main/SECURITY.md).
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](https://github.com/0gfoundation/0gm-memory/blob/main/LICENSE)
