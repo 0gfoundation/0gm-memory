@@ -5,6 +5,28 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
+First public release, on PyPI as `0gm-memory`. Long-term memory for coding agents in 0GM-2.0's in-model memory
+(0GM-CMSA): an MCP server, a command line and save hooks for Claude Code, Codex, OpenCode, Hermes Agent, Cursor and
+Cline. The default model id is `0gm-2.0`. Below are the initial feature set, then the changes made before release
+(the rename from `0gm-msa-memory` and fixes from real-agent tests).
+
+### Added (initial feature set)
+- MCP server over stdio with `ask_memory`, `save_session` and `memory_status`; standard library only, runs with
+  `uvx 0gm-memory`.
+- Command line: `serve`, `save` (with `--claude` and `--codex` to backfill a folder's sessions), `ask`, `status`,
+  `hook` and `forget`.
+- Transcript parsers for Claude Code session JSONL, Codex rollouts (current and pre-2025 formats) and plain JSONL.
+- Secret redaction before anything is buffered or sent, a second pass on the request body, and dropping of tool
+  output from sensitive files. Per-project `.0gmmemoryignore` and `ZGM_MEMORY_DISABLE=1`.
+- Buffering to about 70K tokens before a save, retries with backoff on 429 and 5xx, no retry of a save that timed out,
+  learning of the server's token count, per-wallet state in the user data folder.
+- Every saved message carries its session date, and quote dates in answers are checked against a local index of
+  hashed phrases. Fixes quotes dated with the day they were saved.
+- Integrations: Claude Code plugin with SessionEnd and PreCompact hooks, Cursor plugin, Codex config and hooks, Cline
+  install notes, Hermes Agent memory provider, MCP registry `server.json`, Dockerfile.
+
 ### Changed
 - The default model id is now `0gm-2.0` (0GM-2.0 is live on 0G Private Computer), replacing the preview id
   `0gm-msa-1.1-35b`. `ZGM_MEMORY_MODEL` still overrides it. In testing, memories saved
@@ -12,6 +34,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 - Docs: a recommended project rule for `CLAUDE.md` / `AGENTS.md` (check `ask_memory` before changing configuration,
   dependencies or an earlier decision; stop and ask on a conflict), linked from each integration README.
 - Docs: PRIVACY.md states that requests carry `User-Agent: 0gm-memory/<version>`.
+- Docs: install from PyPI (`uv tool install 0gm-memory`, `pipx install 0gm-memory` or `uvx 0gm-memory`) in the
+  README and every integration README; installing from source is now a contributing note.
 - Docs: memories expire after 30 days without use, matching 0GM-2.0's memory pricing (PRIVACY.md previously said
   there was no expiry).
 - Docs: wallet capacity is stated as up to 120M tokens of memory; the 64-save figure from preview testing is no
@@ -43,9 +67,7 @@ Fixes from real-agent tests in Claude Code, Codex, OpenCode and Hermes (24 Nov 2
 - Naming: the model is 0GM-2.0 and its memory 0GM-CMSA ("0GM-CMSA memory", or "0GM-2.0's in-model memory"),
   across the README, docs, manifests, `server.json`, `plugin.yaml`, tool descriptions, CLI help and messages. The
   `ask_memory` footer reads `[0GM-CMSA: memory tool ...]`; transcripts with the old footer or tool description are
-  still recognised and not saved back. The package, console script, module paths, environment variables and
-  registry ids are unchanged. The default model id stays `0gm-msa-1.1-35b` (the 0GM-2.0 preview id) until the
-  0GM-2.0 id is live; `ZGM_MEMORY_MODEL` overrides it.
+  still recognised and not saved back.
 - Hooks prefer a persistent install (`uv tool install` / `pipx install 0gm-memory`) and fall back to `uvx`; if
   neither is on `PATH` they fail with a message saying what to install. The `uvx` fallback starts in the background,
   so a first build (1 to 2 s) no longer overruns Claude Code's 1.5 s SessionEnd budget (it used to, and that session
@@ -85,25 +107,6 @@ Fixes from real-agent tests in Claude Code, Codex, OpenCode and Hermes (24 Nov 2
   `[hooks.state."<key>"] trusted_hash`, `--dangerously-bypass-hook-trust` for automation).
 - Claude Code: `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS`, PreCompact and `save --claude` as safety nets.
 - Hermes: the `python_dependencies` package comes from PyPI through Hermes's plugin manager.
-
-## [0.1.0] - 2026-12-04
-
-First public release.
-
-### Added
-- MCP server over stdio with `ask_memory`, `save_session` and `memory_status`; standard library only, runs with
-  `uvx 0gm-msa-memory`.
-- Command line: `serve`, `save` (with `--claude` and `--codex` to backfill a folder's sessions), `ask`, `status`,
-  `hook` and `forget`.
-- Transcript parsers for Claude Code session JSONL, Codex rollouts (current and pre-2025 formats) and plain JSONL.
-- Secret redaction before anything is buffered or sent, a second pass on the request body, and dropping of tool
-  output from sensitive files. Per-project `.msamemoryignore` and `MSA_MEMORY_DISABLE=1`.
-- Buffering to about 70K tokens before a save, retries with backoff on 429 and 5xx, no retry of a save that timed out,
-  learning of the server's token count, per-wallet state in the user data folder.
-- Every saved message carries its session date, and quote dates in answers are checked against a local index of
-  hashed phrases. Fixes quotes dated with the day they were saved.
-- Integrations: Claude Code plugin with SessionEnd and PreCompact hooks, Cursor plugin, Codex config and hooks, Cline
-  install notes, Hermes Agent memory provider, MCP registry `server.json`, Dockerfile.
 
 [Unreleased]: https://github.com/0gfoundation/0gm-memory/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/0gfoundation/0gm-memory/releases/tag/v0.1.0
