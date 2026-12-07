@@ -300,9 +300,7 @@ of it.
 
 ## Results
 
-Measured on test wallets. Small samples and single runs, so read them as indications, not rankings. Methods and raw
-results: [FINDINGS](https://github.com/0gfoundation/0gm-msa-demos/blob/main/docs/FINDINGS.md) and
-[`eval/beam/`](https://github.com/0gfoundation/0gm-msa-demos/tree/main/eval/beam) in the demos repository.
+Measured on test wallets. Small samples and single runs, so read them as indications, not rankings.
 
 **BEAM at 10M tokens** (Mem0's long-conversation benchmark): 40 questions, one run, questions answered correctly.
 
