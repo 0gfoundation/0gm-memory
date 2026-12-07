@@ -6,6 +6,7 @@
 (0GM-CMSA), and when it needs history it gets the exact past messages back, quoted word for word with their dates.
 
 [![CI](https://github.com/0gfoundation/0gm-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/0gfoundation/0gm-memory/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/0gm-memory.svg)](https://pypi.org/project/0gm-memory/)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/0gfoundation/0gm-memory/blob/main/LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://github.com/0gfoundation/0gm-memory/blob/main/pyproject.toml)
 
@@ -19,8 +20,8 @@ Claude Code · Codex · OpenCode · Hermes Agent · Cursor · Cline · any MCP c
 - **It returns evidence, not a summary.** `ask_memory` hands back dated, verbatim quotes, so the agent reasons over
   what was actually said.
 
-[Quick start](#quick-start) · [Install per agent](#install-per-agent) · [How it works](#how-it-works) ·
-[Results](#results) · [Privacy](#privacy-and-data) · [FAQ](#faq)
+[Quick start](#quick-start) · [Try it on Glama](#try-it-on-glama) · [Install per agent](#install-per-agent) ·
+[How it works](#how-it-works) · [Results](#results) · [Privacy](#privacy-and-data) · [FAQ](#faq)
 
 ## In 15 seconds
 
@@ -105,6 +106,17 @@ claude mcp add 0gm-memory -e ZGM_MEMORY_KEY="$ZGM_MEMORY_KEY" -- 0gm-memory serv
 and merge [`integrations/claude-code/hooks/hooks.json`](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/claude-code/hooks/hooks.json) into
 `.claude/settings.json` so sessions are saved. Already have history? `0gm-memory save --claude` (or `--codex`,
 `--opencode`) saves this folder's past sessions. Then ask your agent about something you decided earlier.
+
+## Try it on Glama
+
+[![0gm-memory MCP server on Glama](https://glama.ai/mcp/servers/0gfoundation/0gm-memory/badges/card.svg)](https://glama.ai/mcp/servers/0gfoundation/0gm-memory)
+
+0gm-memory is listed on [Glama](https://glama.ai/mcp/servers/0gfoundation/0gm-memory). Before installing, you can:
+
+- browse the server's three tools and their schemas, and check its quality score;
+- test the server online with [MCP Inspector](https://glama.ai/mcp/inspector).
+
+A real `ask_memory` call still needs your own key from [pc.0g.ai](https://pc.0g.ai).
 
 ## Install per agent
 
