@@ -21,7 +21,7 @@
   "mcpServers": {
     "0gm-memory": {
       "command": "uvx",
-      "args": ["0gm-memory", "serve"],
+      "args": ["0gm-memory==0.1.0", "serve"],
       "env": { "ZGM_MEMORY_PLUGIN_KEY": "${user_config.zgm_memory_key}" }
     }
   }
