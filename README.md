@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/0gfoundation/0gm-memory/main/assets/logo.png" alt="0G Foundation logo" width="80" align="right">
+
 # 0gm-memory
 
 **Long-term memory for coding agents.** Your agent's past sessions are saved to 0GM-2.0's in-model memory

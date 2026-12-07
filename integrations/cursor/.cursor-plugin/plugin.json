@@ -1,10 +1,12 @@
 {
   "name": "0gm-memory",
+  "displayName": "0GM-CMSA Memory",
   "description": "Long-term project memory in 0GM-2.0's in-model memory (0GM-CMSA): ask for dated, verbatim quotes of past sessions.",
   "version": "0.1.0",
   "author": { "name": "0G Foundation" },
   "homepage": "https://github.com/0gfoundation/0gm-memory",
   "repository": "https://github.com/0gfoundation/0gm-memory",
+  "logo": "assets/logo.png",
   "license": "MIT",
   "keywords": ["memory", "mcp", "0g", "msa"],
   "mcpServers": "./mcp.json"

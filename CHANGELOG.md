@@ -5,6 +5,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Logo: the 0G Foundation mark (400x400 PNG) in `assets/logo.png`, referenced as `icon` in the Claude Code plugin,
+  `logo` in the Cursor plugin, `icons` in `server.json`, and shown small in the README. The Claude Code and Cursor
+  plugins carry their own copy because both resolve the path inside the plugin folder. The Cursor plugin also gets
+  a `displayName`.
+
 ### Fixed
 - Hermes install command: `hermes plugins install 0gfoundation/0gm-memory/integrations/hermes`. The documented
   `--subdir` flag does not exist in Hermes and the command failed.

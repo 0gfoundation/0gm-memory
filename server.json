@@ -8,6 +8,15 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/0gfoundation/0gm-memory",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/0gfoundation/0gm-memory/main/assets/logo.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "400x400"
+      ]
+    }
+  ],
   "version": "0.1.0",
   "packages": [
     {
