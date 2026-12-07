@@ -43,3 +43,13 @@ def test_manifest_versions_match_the_package_version():
         "server.json package": _load(ROOT / "server.json")["packages"][0]["version"],
     }
     assert versions == dict.fromkeys(versions, __version__)
+
+
+def test_docker_tools_json_matches_the_server_tools():
+    from zgm_memory.mcp_server import TOOLS
+
+    docker = _load(ROOT / "integrations" / "docker" / "tools.json")
+    assert [t["name"] for t in docker] == [t["name"] for t in TOOLS]
+    for listed, served in zip(docker, TOOLS, strict=True):
+        assert listed["description"] == served["description"], listed["name"]
+        assert [a["name"] for a in listed["arguments"]] == list(served["inputSchema"].get("properties", {}))

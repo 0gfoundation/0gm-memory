@@ -1,7 +1,7 @@
 [
   {
     "name": "ask_memory",
-    "description": "Search this project's long-term memory (0GM-CMSA memory holding past agent sessions). Returns VERBATIM quotes of the relevant past messages, each with its session date, or NO RELEVANT MESSAGES. It does not answer: reason over the quotes yourself. Slow (seconds on a small wallet, up to about 100 s on a large one) and costs about $0.003 to $0.03 per call, so ask one specific, self-contained question rather than many small ones. Recent sessions may still be buffered locally; matches from the buffer are listed separately.",
+    "description": "Search this project's long-term memory (0GM-CMSA memory holding past agent sessions). Returns VERBATIM quotes of the relevant past messages, each with its session date, or NO RELEVANT MESSAGES. It does not answer: reason over the quotes yourself. Slow (seconds on a small wallet, up to about 100 s on a large one) and costs a few cents per call (about $0.07 on 0GM-2.0), so ask one specific, self-contained question rather than many small ones. Recent sessions may still be buffered locally; matches from the buffer are listed separately.",
     "arguments": [
       {
         "name": "query",

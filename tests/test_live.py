@@ -1,7 +1,7 @@
 """Live check against the real 0G router. Opt in: ZGM_MEMORY_LIVE=1 and ZGM_MEMORY_LIVE_KEY (a throwaway wallet).
 
 Run:  ZGM_MEMORY_LIVE=1 ZGM_MEMORY_LIVE_KEY=... pytest -m live -s
-It asks one question (about $0.003 to $0.03) and saves nothing. The full before/save/after run is scripts/live_e2e.py.
+It asks one question (a few cents, about $0.07 on 0GM-2.0) and saves nothing. The full before/save/after run is scripts/live_e2e.py.
 """
 
 from __future__ import annotations
