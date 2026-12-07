@@ -13,6 +13,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - README: a "Try it on Glama" section with the Glama listing card (tools, quality score, MCP Inspector), and a
   PyPI version badge.
+- `glama.json` naming the maintainer, so the Glama listing can be claimed (Glama asks for it when an organisation
+  owns the repository).
 - Logo: the 0G Foundation mark (400x400 PNG) in `assets/logo.png`, referenced as `icon` in the Claude Code plugin,
   `logo` in the Cursor plugin, `icons` in `server.json`, and shown small in the README. The Claude Code and Cursor
   plugins carry their own copy because both resolve the path inside the plugin folder. The Cursor plugin also gets
