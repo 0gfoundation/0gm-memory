@@ -5,6 +5,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The Claude Code plugin pins the package it runs: `uvx 0gm-memory==0.1.0` for the MCP server and in both save hooks,
+  as Anthropic's plugin directory requires. The pin is bumped each release (see CONTRIBUTING), and
+  `tests/test_manifests.py` fails if a pin or a manifest version differs from the package version.
+
 ### Added
 - Logo: the 0G Foundation mark (400x400 PNG) in `assets/logo.png`, referenced as `icon` in the Claude Code plugin,
   `logo` in the Cursor plugin, `icons` in `server.json`, and shown small in the README. The Claude Code and Cursor
@@ -15,6 +20,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 - Hermes install command: `hermes plugins install 0gfoundation/0gm-memory/integrations/hermes`. The documented
   `--subdir` flag does not exist in Hermes and the command failed.
 - `integrations/hermes/catalog-entry.yaml` now matches the entry prepared for the Hermes plugin catalog.
+- `llms-install.md` quoted an old cost per question ($0.003 to $0.03). It now gives about $0.07 per question and about
+  $0.28 per save on 0GM-2.0, with a link to the README's Cost section.
 
 ## [0.1.0] - 2026-12-05
 

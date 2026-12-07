@@ -18,6 +18,13 @@ uv run --extra dev pytest        # creates .venv and runs the unit tests
 - Keep runtime dependencies at zero unless there is a strong reason; say why in the pull request.
 - Update `CHANGELOG.md` under Unreleased, and the README if behaviour or numbers change.
 
+## Releasing
+The Claude Code plugin runs a pinned package, because Anthropic's plugin directory requires launchers to pin an exact
+version: `uvx 0gm-memory==X.Y.Z` in `integrations/claude-code/.claude-plugin/plugin.json` (`mcpServers` args) and
+in both commands in `integrations/claude-code/hooks/hooks.json`. Bump that pin with every release, together with
+`__version__` (which `pyproject.toml` reads), `server.json` and the plugin manifests. `tests/test_manifests.py` fails if a pin or a manifest version
+does not match `__version__`.
+
 ## Live tests
 Only against a wallet you can throw away, and never in CI:
 

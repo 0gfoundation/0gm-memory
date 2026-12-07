@@ -27,8 +27,9 @@ Call the `memory_status` tool. It makes no network call and reports the wallet a
 `ask_memory` with any question: a new wallet replies `NO RELEVANT MESSAGES`.
 
 ## Tools
-- `ask_memory(query)`: dated verbatim quotes of relevant past messages. Slow (seconds to about 100 s), about $0.003 to
-  $0.03 per call.
+- `ask_memory(query)`: dated verbatim quotes of relevant past messages. Slow (seconds to about 100 s), about $0.07 per
+  call on 0GM-2.0; a save (about 70K tokens of sessions) costs about $0.28. See
+  [Cost](https://github.com/0gfoundation/0gm-memory#cost).
 - `save_session(transcript_path)`: buffer a Claude Code or Codex JSONL transcript; it is saved once the buffer passes
   about 70K tokens. Secrets are redacted before anything is buffered or sent.
 - `memory_status()`: free.
