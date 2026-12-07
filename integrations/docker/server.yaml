@@ -11,10 +11,13 @@ meta:
 about:
   title: 0GM-CMSA Memory
   description: Long-term memory for coding agents in 0GM-2.0's in-model memory (0GM-CMSA). Returns dated, verbatim quotes of past sessions.
-  icon: ""  # the logo URL, to be supplied
+  icon: https://raw.githubusercontent.com/0gfoundation/0gm-memory/main/assets/logo.png
 source:
   project: https://github.com/0gfoundation/0gm-memory
   commit: 0000000000000000000000000000000000000000
+run:
+  volumes:
+    - 0gm-memory-data:/data
 config:
   description: An API key from pc.0g.ai for a wallet used only by this project.
   secrets:

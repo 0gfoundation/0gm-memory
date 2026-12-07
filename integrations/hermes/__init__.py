@@ -33,8 +33,8 @@ ASK_SCHEMA = {
     "description": (
         "Search long-term memory (0GM-CMSA memory holding past conversations) for messages relevant to a question. "
         "Returns VERBATIM quotes of past messages with their dates, or NO RELEVANT MESSAGES; it does not answer, so "
-        "reason over the quotes yourself. Slow (seconds to over a minute) and costs about $0.003 to $0.03 per call: "
-        "ask one specific, self-contained question."
+        "reason over the quotes yourself. Slow (seconds to over a minute) and costs a few cents per call (about "
+        "$0.07 on 0GM-2.0): ask one specific, self-contained question."
     ),
     "parameters": {
         "type": "object",

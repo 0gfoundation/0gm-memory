@@ -17,6 +17,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   a `displayName`.
 
 ### Fixed
+- The `ask_memory` tool description (MCP server, Hermes plugin and the Docker `tools.json`) still said $0.003 to
+  $0.03 per call. It now says a few cents per call, about $0.07 on 0GM-2.0, matching the README. A test keeps the
+  Docker `tools.json` in step with the server's tools.
+- Docker MCP Registry draft (`integrations/docker/server.yaml`): logo URL and a named volume for `/data`.
 - Hermes install command: `hermes plugins install 0gfoundation/0gm-memory/integrations/hermes`. The documented
   `--subdir` flag does not exist in Hermes and the command failed.
 - `integrations/hermes/catalog-entry.yaml` now matches the entry prepared for the Hermes plugin catalog.
