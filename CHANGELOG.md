@@ -5,8 +5,14 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+### Security
+- The router client no longer follows HTTP redirects. A 3xx is returned as an error instead, so the Bearer key is
+  never re-sent to another URL (requested in the Hermes plugin catalog review).
+
 ### Changed
-- The Claude Code plugin pins the package it runs: `uvx 0gm-memory==0.1.0` for the MCP server and in both save hooks,
+- The Claude Code plugin pins the package it runs: `uvx 0gm-memory==0.1.1` for the MCP server and in both save hooks,
   as Anthropic's plugin directory requires. The pin is bumped each release (see CONTRIBUTING), and
   `tests/test_manifests.py` fails if a pin or a manifest version differs from the package version.
 

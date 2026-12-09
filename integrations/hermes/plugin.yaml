@@ -1,5 +1,5 @@
 name: 0gm-memory
-version: 0.1.0
+version: 0.1.1
 description: "0GM-CMSA memory: saves conversations to 0GM-2.0's in-model memory (secrets redacted first) and returns dated, verbatim quotes of past messages."
 requires_hermes: ">=0.21.6"
 license: MIT

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v 0gm-memory >/dev/null 2>&1 && exec 0gm-memory hook; if command -v uvx >/dev/null 2>&1; then p=$(cat); printf '%s' \"$p\" | nohup uvx 0gm-memory==0.1.0 hook >/dev/null 2>&1 & exit 0; fi; echo '0gm-memory: neither 0gm-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-memory (or pipx install 0gm-memory)' >&2; exit 1",
+            "command": "command -v 0gm-memory >/dev/null 2>&1 && exec 0gm-memory hook; if command -v uvx >/dev/null 2>&1; then p=$(cat); printf '%s' \"$p\" | nohup uvx 0gm-memory==0.1.1 hook >/dev/null 2>&1 & exit 0; fi; echo '0gm-memory: neither 0gm-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-memory (or pipx install 0gm-memory)' >&2; exit 1",
             "timeout": 10
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v 0gm-memory >/dev/null 2>&1 && exec 0gm-memory hook; if command -v uvx >/dev/null 2>&1; then p=$(cat); printf '%s' \"$p\" | nohup uvx 0gm-memory==0.1.0 hook >/dev/null 2>&1 & exit 0; fi; echo '0gm-memory: neither 0gm-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-memory (or pipx install 0gm-memory)' >&2; exit 1",
+            "command": "command -v 0gm-memory >/dev/null 2>&1 && exec 0gm-memory hook; if command -v uvx >/dev/null 2>&1; then p=$(cat); printf '%s' \"$p\" | nohup uvx 0gm-memory==0.1.1 hook >/dev/null 2>&1 & exit 0; fi; echo '0gm-memory: neither 0gm-memory nor uvx is on PATH, so this session was not saved. Install it with: uv tool install 0gm-memory (or pipx install 0gm-memory)' >&2; exit 1",
             "timeout": 30
           }
         ]

@@ -5,7 +5,7 @@ title: 0GM-CMSA Memory
 repo: https://github.com/0gfoundation/0gm-memory
 sha: 4c7b63d0f4ab89b39622d1a60e2b7c4cc3cdef2c
 subdir: integrations/hermes
-version: "0.1.0"
+version: "0.1.1"
 description: >-
   Long-term memory provider backed by 0GM-2.0's in-model memory (0GM-CMSA). Conversations are saved to a 0G wallet,
   and the zgm_ask_memory tool returns dated, verbatim quotes of past messages instead of a summary. Disclosure:
