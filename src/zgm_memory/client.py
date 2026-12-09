@@ -75,7 +75,11 @@ def urllib_transport(req: urllib.request.Request, timeout: float) -> tuple[int, 
         with _OPENER.open(req, timeout=timeout) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.read() or b""
+        try:
+            body = e.read() or b""
+        except OSError:  # the server closed the connection after the status line
+            body = b""
+        return e.code, body
 
 
 @dataclass

@@ -33,8 +33,10 @@ def test_redirect_is_not_followed() -> None:
 
     class Redirector(BaseHTTPRequestHandler):
         def do_POST(self) -> None:  # noqa: N802
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
             self.send_response(302)
             self.send_header("Location", f"http://localhost:{target.server_port}/steal")
+            self.send_header("Content-Length", "0")
             self.end_headers()
 
         def log_message(self, *a: object) -> None:
