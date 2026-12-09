@@ -32,8 +32,8 @@ uv tool install 0gm-memory     # or: pipx install 0gm-memory
 uv tool upgrade 0gm-memory     # later, to update
 ```
 
-The plugin's MCP server and hooks run the version this plugin release was tested with (`uvx 0gm-memory==0.1.0`).
-The hook command tries `0gm-memory`, then `uvx 0gm-memory==0.1.0` (started in the background so that a first `uvx`
+The plugin's MCP server and hooks run the version this plugin release was tested with (`uvx 0gm-memory==0.1.1`).
+The hook command tries `0gm-memory`, then `uvx 0gm-memory==0.1.1` (started in the background so that a first `uvx`
 build does not count against the budget), and if neither is on `PATH` it fails with a message saying what to install. Two more safety nets:
 
 - `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=5000` raises Claude Code's SessionEnd budget (set it in your shell or in the
