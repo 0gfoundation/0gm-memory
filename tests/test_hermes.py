@@ -122,6 +122,204 @@ def test_recall_only_turn_saves_the_question_not_the_answer(provider_mod, tmp_pa
     assert "Moved to 05:00." in json.dumps(p._memory.store.read()["buffer"])
 
 
+def _save(p, user, reply, **identity):
+    history = [{"role": "user", "content": user, **identity}, {"role": "assistant", "content": reply}]
+    p.sync_turn(user, reply, messages=history)
+    p.on_session_end([])
+    return p._memory.store.read()["buffer"]
+
+
+def test_new_turn_after_resume_and_replay(provider_mod, tmp_path):
+    first = make(provider_mod, tmp_path)
+    before = _save(first, "first", "answer one", message_uid="a" * 32)
+    resumed = make(provider_mod, tmp_path, resumed=True, message_count=2)
+    after = _save(resumed, "next", "answer two", message_uid="b" * 32)
+    assert len(after) == 4 and after[:2] == before
+    assert after[2]["content"].endswith("next") and after[3]["content"].endswith("answer two")
+    assert _save(resumed, "next", "answer two", message_uid="b" * 32) == after
+
+
+def test_replay_is_not_a_second_turn_with_identical_words(provider_mod, tmp_path):
+    p = make(provider_mod, tmp_path)
+    first = _save(p, "same", "reply", message_uid="a" * 32)
+    assert _save(p, "same", "reply", message_uid="a" * 32) == first
+    assert len(_save(p, "same", "reply", message_uid="b" * 32)) == 4
+
+
+def test_stable_identity_across_process_and_session_boundaries(provider_mod, tmp_path):
+    p = make(provider_mod, tmp_path)
+    before = _save(p, "again", "confirmed", message_uid="a" * 32)
+    p.shutdown()
+    p = make(provider_mod, tmp_path, resumed=True, message_count=17)
+    assert _save(p, "again", "confirmed", message_uid="a" * 32) == before
+    p.on_session_switch("other", reset=True)
+    assert len(_save(p, "again", "confirmed", message_uid="a" * 32)) == 4
+    p.on_session_switch("sess-1", reset=True)
+    p.on_session_switch("sess-1", rewound=True)
+    assert len(_save(p, "again", "confirmed", message_uid="a" * 32)) == 4
+    assert len(_save(p, "again", "confirmed", message_uid="c" * 32)) == 6
+    separate = make(provider_mod, tmp_path / "other-profile")
+    assert _save(separate, "again", "confirmed", message_uid="a" * 32) == before
+
+
+def test_platform_fallback_matches_reloaded_id_without_exposing_it(provider_mod, tmp_path):
+    p = make(provider_mod, tmp_path)
+    event = "inbound-example"
+    original = _save(p, "text", "ok", platform_message_id=event)
+    assert _save(p, "text", "ok", message_id=event) == original
+    assert len(_save(p, "text", "ok", message_id="other-event")) == 4
+    assert event not in json.dumps(p._memory.store.read()["seen"])
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        None,
+        {"message_uid": ""},
+        {"message_uid": "[redacted]"},
+        {"platform_message_id": "one", "message_id": "two"},
+        {"content": "automatic continuation", "message_uid": "b" * 32},
+        {"observed": True, "message_uid": "a" * 32},
+        {"display_kind": "system", "message_uid": "a" * 32},
+        {"_absorbed_message_uids": ["b" * 32], "message_uid": "a" * 32},
+    ],
+)
+def test_unidentified_turns_never_inherit_an_earlier_id(provider_mod, tmp_path, caplog, row):
+    p = make(provider_mod, tmp_path)
+    _save(p, "same", "ok", message_uid="a" * 32)
+    history = None
+    if row is not None:
+        history = [
+            {"role": "user", "content": "same", "message_uid": "a" * 32},
+            {"role": "assistant", "content": "ok"},
+            {"role": "user", "content": "same", **row},
+        ]
+    for _ in range(2):
+        p.sync_turn("same", "ok", messages=history)
+    p.shutdown()
+    assert len(p._memory.store.read()["buffer"]) == 6
+    assert caplog.text.count("without deduplication") == 1
+
+
+def test_recall_and_tool_rows_do_not_choose_the_turn_id(provider_mod, tmp_path):
+    p = make(provider_mod, tmp_path)
+    for uid, tool in (("a", "zgm_ask_memory"), ("b", "terminal")):
+        history = [
+            {"role": "user", "content": "question", "message_uid": uid * 32},
+            {"role": "assistant", "tool_calls": [{"function": {"name": tool}}]},
+            {"role": "tool", "content": "data", "message_uid": "c" * 32},
+            {"role": "assistant", "content": "reply"},
+        ]
+        for _ in range(2):
+            p.sync_turn("question", "reply", messages=history)
+    p.shutdown()
+    state = p._memory.store.read()
+    assert len(state["seen"]["hermes:sess-1"]) == 3
+    assert state["buffer"][0]["content"].count("question") == 2
+    assert state["buffer"][1]["content"].endswith("reply")
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_overlapping_writers(provider_mod, tmp_path, monkeypatch, same):
+    writers = [make(provider_mod, tmp_path) for _ in range(2)]
+    ready = threading.Barrier(2, timeout=5)
+
+    def synchronised(add):
+        def save(*args, **kwargs):
+            ready.wait()
+            return add(*args, **kwargs)
+
+        return save
+
+    for i, p in enumerate(writers):
+        monkeypatch.setattr(p._memory, "add_records", synchronised(p._memory.add_records))
+        uid = "a" if same or not i else "b"
+        p.sync_turn("text", "reply", messages=[{"role": "user", "content": "text", "message_uid": uid * 32}])
+    for p in writers:
+        p.shutdown()
+        assert not p._thread.is_alive()
+    state = writers[0]._memory.store.read()
+    assert len(state["buffer"]) == len(state["seen"]["hermes:sess-1"]) == (2 if same else 4)
+
+
+def test_failed_state_write_does_not_mark_the_turn_seen(provider_mod, tmp_path, monkeypatch):
+    p = make(provider_mod, tmp_path)
+    original = _save(p, "first", "ok", message_uid="a" * 32)
+
+    def fail(_state):
+        raise OSError("simulated write failure")
+
+    with monkeypatch.context() as m:
+        m.setattr(p._memory.store, "_write", fail)
+        assert _save(p, "second", "ok", message_uid="b" * 32) == original
+    saved = _save(p, "second", "ok", message_uid="b" * 32)
+    assert len(saved) == 4 and saved[:2] == original
+    assert _save(p, "second", "ok", message_uid="b" * 32) == saved
+
+
+def test_reused_platform_id_for_different_questions(provider_mod, tmp_path):
+    p = make(provider_mod, tmp_path)
+    _save(p, "first", "answer one", message_id="1")
+    second = _save(p, "another", "answer two", message_id="1")
+    assert len(second) == 4 and second[-1]["content"].endswith("answer two")
+    assert _save(p, "another", "answer two", message_id="1") == second
+
+
+def test_new_reply_to_the_same_user_row(provider_mod, tmp_path):
+    p = make(provider_mod, tmp_path)
+    user = {"role": "user", "content": "question", "message_uid": "a" * 32}
+    for reply, uid in [("first response", "b"), ("second response", "c"), ("second response", "c")]:
+        history = [user, {"role": "assistant", "content": reply, "message_uid": uid * 32}]
+        p.sync_turn("question", reply, messages=history)
+    p.shutdown()
+    state = p._memory.store.read()
+    assert len(state["seen"]["hermes:sess-1"]) == 3
+    assert state["buffer"][0]["content"].count("question") == 1
+    assert state["buffer"][1]["content"].count("second response") == 1
+
+
+def test_existing_counter_records_survive_upgrade(provider_mod, tmp_path):
+    from zgm_memory.transcripts import Record
+
+    p = make(provider_mod, tmp_path, resumed=True, message_count=2)
+    legacy = [
+        Record("sess-1:1:u", "user", "older question", "2026-01-01"),
+        Record("sess-1:1:a", "assistant", "older answer", "2026-01-01"),
+    ]
+    p._memory.add_records("hermes:sess-1", legacy)
+    before = p._memory.store.read()
+    after = _save(p, "new question", "new answer", message_uid="d" * 32)
+    assert len(after) == 4 and after[:2] == before["buffer"]
+    previous = set(before["seen"]["hermes:sess-1"])
+    assert len(previous) == 2 and previous < set(p._memory.store.read()["seen"]["hermes:sess-1"])
+
+
+def test_platform_fallback_uses_project_redaction(provider_mod, tmp_path):
+    p = make(provider_mod, tmp_path)
+    p._memory.rules.literals = ["violet", "amber"]
+    saved = _save(p, "colour violet", "done", platform_message_id="event")
+    assert "violet" not in str(saved)
+    # The same platform event with the same visible input has the same ID.
+    assert _save(p, "colour amber", "done", message_id="event") == saved
+    assert len(_save(p, "colour amber", "done", message_id="different")) == 4
+
+
+def test_platform_redaction_failure_stays_in_background_and_can_retry(provider_mod, tmp_path, monkeypatch):
+    p = make(provider_mod, tmp_path)
+    calls = []
+
+    def fail():
+        calls.append(threading.current_thread())
+        raise RuntimeError("synthetic redaction failure")
+
+    with monkeypatch.context() as m:
+        m.setattr(p._memory, "_redactor", fail)
+        assert _save(p, "question", "reply", platform_message_id="event") == []
+    assert calls == [p._thread]
+    assert p._memory.store.read()["seen"] == {}
+    assert len(_save(p, "question", "reply", platform_message_id="event")) == 2
+
+
 def test_unavailable_reason_when_package_missing(provider_mod, monkeypatch):
     real = provider_mod.importlib.util.find_spec
     monkeypatch.setattr(
