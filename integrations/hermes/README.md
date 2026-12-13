@@ -31,6 +31,22 @@ shows the provider as unavailable with that reason.
 - **Opting out.** A `.0gmmemoryignore` containing `*` in the session's working directory (or a parent) stops saving;
   other lines add redaction rules. `ZGM_MEMORY_DISABLE=1` turns everything off.
 
+## Resuming a session
+
+The provider now uses the current user message's `message_uid` within its session.
+An identical prompt with a new ID is a new turn. A regenerated reply with its own
+ID can be saved without repeating the question. The store still bounds how many
+sessions it remembers for deduplication.
+
+When Hermes supplies only a platform message ID, the provider hashes the ID with
+the redacted input. Reusing both the ID and the same redacted text is indistinguishable
+from replay. When no reliable ID matches the current text, the provider preserves
+each delivery and warns once per instance. Such deliveries can repeat.
+
+Existing counter-based records stay readable. They cannot be matched reliably to
+later deliveries, so do not replay old transcripts on upgrade. Switching back to the
+old provider restores its numbering bug. See the [offline tests](../../tests/test_hermes.py).
+
 ## Disclosure
 - Network: user and assistant turn text, after redaction, is sent to `https://router-api.0g.ai/v1/chat/completions`
   (0G's router) when the buffer flushes, and each `zgm_ask_memory` query is sent there too. Tool calls and tool

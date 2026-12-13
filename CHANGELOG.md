@@ -5,6 +5,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- The Hermes provider no longer restarts record numbering when a session resumes.
+  Replaying a turn with the same durable message IDs no longer adds it twice.
+  See the [identity and upgrade notes](integrations/hermes/README.md#resuming-a-session).
+
 ## [0.1.1] - 2026-12-09
 
 ### Security

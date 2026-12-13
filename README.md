@@ -174,6 +174,7 @@ hermes memory setup     # choose 0gm-memory, paste the key
 ```
 
 The provider imports the `0gm-memory` package, which Hermes installs from PyPI as a declared dependency. See [integrations/hermes](https://github.com/0gfoundation/0gm-memory/blob/main/integrations/hermes/README.md).
+For existing buffers, see [resuming a session](integrations/hermes/README.md#resuming-a-session) before replaying past turns.
 </details>
 
 <details>
