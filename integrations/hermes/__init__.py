@@ -75,8 +75,10 @@ def _recall_only(messages) -> bool:
     return bool(own) and not other
 
 
-def _message_ids(messages, user_content: str, assistant_content: str, memory) -> tuple[str, str] | None:
-    """Use only the current user's row. Earlier input may belong to an entirely different turn."""
+def _message_identity(
+    messages, user_content: str, assistant_content: str
+) -> tuple[str, str, str | None] | None:
+    """Snapshot only the current IDs before Hermes can change the history."""
     user = next(
         (m for m in reversed(messages or []) if isinstance(m, dict) and m.get("role") == "user"), None
     )
@@ -90,7 +92,6 @@ def _message_ids(messages, user_content: str, assistant_content: str, memory) ->
         return None
     uid = user.get("message_uid")
     if uid is None:
-        # Some transports reuse their numbers. Bind them to the redacted input as well.
         # Live gateway rows use platform_message_id, restored rows use message_id.
         live, stored = user.get("platform_message_id"), user.get("message_id")
         if live is not None and stored is not None and live != stored:
@@ -98,13 +99,11 @@ def _message_ids(messages, user_content: str, assistant_content: str, memory) ->
         event = live if live is not None else stored
         if not _usable_id(event):
             return None
-        identity = ("platform", event, memory._redactor().redact(user_content))
+        kind, uid = "platform", event
     elif _usable_id(uid):
-        identity = ("hermes", uid)
+        kind = "hermes"
     else:
         return None
-    # The source scopes IDs to the session. Never put raw platform IDs in the seen list.
-    turn = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
     reply = messages[-1]
     # Regenerating a response may leave the user row intact but create a new assistant row.
     if (
@@ -113,8 +112,23 @@ def _message_ids(messages, user_content: str, assistant_content: str, memory) ->
         and reply.get("content") == assistant_content
         and _usable_id(reply.get("message_uid"))
     ):
-        return turn, hashlib.sha256(f"{turn}:{reply['message_uid']}".encode()).hexdigest()
-    return turn, turn
+        return kind, uid, reply["message_uid"]
+    return kind, uid, None
+
+
+def _message_ids(identity: tuple[str, str, str | None] | None, user_content: str, memory) -> tuple[str, str]:
+    if identity is None:
+        # A replay is indistinguishable from a legitimate repeated prompt.
+        turn = uuid.uuid4().hex
+        return turn, turn
+    kind, uid, reply_uid = identity
+    # Some transports reuse their numbers. Bind them to the redacted input as well.
+    parts = [kind, uid]
+    if kind == "platform":
+        parts.append(memory._redactor().redact(user_content))
+    # The source scopes IDs to the session. Never put raw platform IDs in the seen list.
+    turn = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+    return turn, hashlib.sha256(f"{turn}:{reply_uid}".encode()).hexdigest() if reply_uid else turn
 
 
 def _usable_id(value: Any) -> bool:
@@ -210,30 +224,26 @@ class ZgmMemoryProvider(MemoryProvider):
         from zgm_memory.transcripts import Record
 
         sid = session_id or self._session_id or "session"
-        ids = _message_ids(messages, user_content, assistant_content, self._memory)
-        if ids is None:
-            # Without an identity a replay is indistinguishable from a legitimate repeated prompt.
-            user_id = reply_id = uuid.uuid4().hex
-            if not self._warned_unidentified:
-                logger.warning(
-                    "0gm-memory: no reliable user message ID. Preserving unidentified turns without deduplication."
-                )
-                self._warned_unidentified = True
-        else:
-            user_id, reply_id = ids
+        identity = _message_identity(messages, user_content, assistant_content)
+        if identity is None and not self._warned_unidentified:
+            logger.warning(
+                "0gm-memory: no reliable user message ID. Preserving unidentified turns without deduplication."
+            )
+            self._warned_unidentified = True
         today = datetime.date.today().isoformat()
         if _recall_only(messages):
             # The answer restates memory quotes; saving it would echo old answers back in later lookups.
             assistant_content = ""
-        records = [
-            Record(f"v2:{user_id}:u", "user", user_content or "", today),
-            Record(f"v2:{reply_id}:a", "assistant", assistant_content or "", today),
-        ]
-        records = [r for r in records if r.text.strip()]
         memory = self._memory
 
         def _save() -> None:
             try:
+                user_id, reply_id = _message_ids(identity, user_content, memory)
+                records = [
+                    Record(f"v2:{user_id}:u", "user", user_content or "", today),
+                    Record(f"v2:{reply_id}:a", "assistant", assistant_content or "", today),
+                ]
+                records = [r for r in records if r.text.strip()]
                 logger.debug("0gm-memory: %s", memory.add_records(f"hermes:{sid}", records))
             except Exception as e:  # noqa: BLE001 - never break the agent's turn
                 logger.warning("0gm-memory save failed: %s", e)

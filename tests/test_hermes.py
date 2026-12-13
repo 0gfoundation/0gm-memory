@@ -304,6 +304,22 @@ def test_platform_fallback_uses_project_redaction(provider_mod, tmp_path):
     assert len(_save(p, "colour amber", "done", message_id="different")) == 4
 
 
+def test_platform_redaction_failure_stays_in_background_and_can_retry(provider_mod, tmp_path, monkeypatch):
+    p = make(provider_mod, tmp_path)
+    calls = []
+
+    def fail():
+        calls.append(threading.current_thread())
+        raise RuntimeError("synthetic redaction failure")
+
+    with monkeypatch.context() as m:
+        m.setattr(p._memory, "_redactor", fail)
+        assert _save(p, "question", "reply", platform_message_id="event") == []
+    assert calls == [p._thread]
+    assert p._memory.store.read()["seen"] == {}
+    assert len(_save(p, "question", "reply", platform_message_id="event")) == 2
+
+
 def test_unavailable_reason_when_package_missing(provider_mod, monkeypatch):
     real = provider_mod.importlib.util.find_spec
     monkeypatch.setattr(
